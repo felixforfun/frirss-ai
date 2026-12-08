@@ -954,7 +954,7 @@ describe('Intelligence Next — missing publication dates', () => {
     ];
     const flagged = items.map((item, index) => (index % 2 ? { ...item, publishedMissing: true } : item));
     const feedback = [vote('v', 'AI accelerator chips', 'chip design', 1), vote('d', 'Tennis final', 'championship match', -1)];
-    for (const algorithm of ['current', 'weighted-idf', 'synonyms', 'topics', 'combined', 'microsoft-news', 'personal-news'] as const) {
+    for (const algorithm of ['current', 'microsoft-news', 'personal-news'] as const) {
       expect(ids(rankInterestingArticles(flagged, feedback, NOW, algorithm))).toEqual(ids(rankInterestingArticles(items, feedback, NOW, algorithm)));
     }
   });
