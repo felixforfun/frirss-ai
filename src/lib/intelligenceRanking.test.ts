@@ -83,31 +83,7 @@ describe('rankInterestingArticles', () => {
     rankInterestingArticles(items, []);
     expect(items.map((item) => item.id)).toEqual(['a', 'b']);
   });
-  it('matches short abbreviations in the synonyms model', () => {
-    const abbreviation = article('ai', 'AI regulation and research', 'New AI policy');
-    const unrelated = article('other', 'Gardening tools', 'Pruning and soil care');
-    const ranked = rankInterestingArticles(
-      [unrelated, abbreviation],
-      [feedback('Artificial intelligence', 'AI systems and research', 1)],
-      Date.now(),
-      'synonyms',
-    );
-    expect(ranked[0].id).toBe('ai');
-  });
-
-  it('normalizes inflected synonym forms before synonym lookup', () => {
-    const inflected = article('defence', 'Defences and military readiness', 'Security planning');
-    const unrelated = article('other', 'Gardening tools', 'Pruning and soil care');
-    const ranked = rankInterestingArticles(
-      [unrelated, inflected],
-      [feedback('Defence readiness', 'Military security planning', 1)],
-      Date.now(),
-      'synonyms',
-    );
-    expect(ranked[0].id).toBe('defence');
-  });
-
-  it('handles duplicate and empty IDs in Combined mode without collapsing articles', () => {
+  it('handles duplicate and empty IDs in Personal News mode without collapsing articles', () => {
     const first = article('duplicate', 'AI chip research', 'Artificial intelligence advances');
     const second = article('duplicate', 'Gardening tools', 'Pruning and soil care');
     const third = article('', 'Military defence analysis', 'Security research');
@@ -115,7 +91,7 @@ describe('rankInterestingArticles', () => {
       [first, second, third],
       [feedback('AI chip research', 'Artificial intelligence advances', 1)],
       Date.now(),
-      'combined',
+      'personal-news',
     );
     expect(ranked).toHaveLength(3);
     expect(new Set(ranked).size).toBe(3);
@@ -146,7 +122,7 @@ describe('rankInterestingArticles', () => {
       [...sameSource, otherSource],
       [feedback('AI chip research', 'Artificial intelligence advances', 1)],
       published + 3_600_000,
-      'combined',
+      'microsoft-news',
     );
     expect(ranked[2].sourceId).toBe('feed/b');
     expect(ranked.slice(3).some((item) => item.sourceId === 'feed/a')).toBe(true);
@@ -169,7 +145,7 @@ it('supports all experimental algorithms without mutating input', () => {
     article('b', 'AI chip design', 'Researchers improve machine learning'),
     article('c', 'Celebrity gossip', 'Relationship rumours spread'),
   ];
-  for (const algorithm of ['current', 'weighted-idf', 'synonyms', 'topics', 'combined', 'microsoft-news', 'personal-news'] as const) {
+  for (const algorithm of ['current', 'microsoft-news', 'personal-news'] as const) {
     const ranked = rankInterestingArticles(articles, [feedback('defense production', 'military procurement', 1)], Date.now(), algorithm);
     expect(ranked).toHaveLength(3);
     expect(new Set(ranked.map((item) => item.id)).size).toBe(3);
@@ -246,7 +222,7 @@ describe('correctness fixes for the existing term models', () => {
   const idfUpvote = feedback('Quokka harbor ferry', '', 1);
   const unrelatedDownvotes = Array.from({ length: 30 }, () => feedback('Zeppelin airship', '', -1));
 
-  for (const algorithm of ['weighted-idf', 'synonyms', 'microsoft-news', 'personal-news'] as const) {
+  for (const algorithm of ['microsoft-news', 'personal-news'] as const) {
     it(`${algorithm}: computes IDF from candidates only, so votes on absent topics do not reorder candidates`, () => {
       const plain = rankInterestingArticles(idfCorpus(), [idfUpvote], now, algorithm);
       const withUnrelatedHistory = rankInterestingArticles(idfCorpus(), [idfUpvote, ...unrelatedDownvotes], now, algorithm);
@@ -254,13 +230,6 @@ describe('correctness fixes for the existing term models', () => {
       expect(at(withUnrelatedHistory, 'rare')).toBeLessThan(at(withUnrelatedHistory, 'common'));
     });
   }
-
-  it('synonyms mode applies IDF like weighted-idf when no synonym or stem applies', () => {
-    const weighted = rankInterestingArticles(idfCorpus(), [idfUpvote], now, 'weighted-idf');
-    const synonyms = rankInterestingArticles(idfCorpus(), [idfUpvote], now, 'synonyms');
-    expect(ids(synonyms)).toEqual(ids(weighted));
-    expect(synonyms[0].id).toBe('rare');
-  });
 
   // 30 upvotes, 3 of which mention crypto; both downvotes are about crypto.
   // A raw signed sum gives "crypto" +1 (looks liked); averaging each polarity
@@ -271,16 +240,14 @@ describe('correctness fixes for the existing term models', () => {
     ...Array.from({ length: 2 }, () => feedback('Crypto scam warning', '', -1)),
   ];
 
-  for (const algorithm of ['weighted-idf', 'synonyms'] as const) {
-    it(`${algorithm}: normalises upvote and downvote profiles independently`, () => {
-      const items = [
-        article('crypto', 'Crypto token listing', '', sameTime),
-        article('neutral', 'Garden compost tips', '', sameTime),
-      ];
-      const ranked = rankInterestingArticles(items, heavyUpvoterHistory, now, algorithm);
-      expect(ids(ranked)).toEqual(['neutral', 'crypto']);
-    });
-  }
+  it('personal-news: normalises upvote and downvote term profiles independently', () => {
+    const items = [
+      article('crypto', 'Crypto token listing', '', sameTime),
+      article('neutral', 'Garden compost tips', '', sameTime),
+    ];
+    const ranked = rankInterestingArticles(items, heavyUpvoterHistory, now, 'personal-news');
+    expect(ids(ranked)).toEqual(['neutral', 'crypto']);
+  });
 
   // "film" shares no words with any vote, so only the topic profile decides.
   // Culture: 3 of 13 upvotes, but 2 of 2 downvotes.
@@ -290,7 +257,7 @@ describe('correctness fixes for the existing term models', () => {
     ...Array.from({ length: 2 }, () => feedback('Music festival', '', -1)),
   ];
 
-  for (const algorithm of ['topics', 'personal-news'] as const) {
+  for (const algorithm of ['personal-news'] as const) {
     it(`${algorithm}: normalises positive and negative topic profiles independently`, () => {
       const items = [
         article('culture', 'Film review', '', sameTime),
@@ -301,27 +268,9 @@ describe('correctness fixes for the existing term models', () => {
     });
   }
 
-  // Regression: the synonym groups list inflected forms ("learning", "armed",
-  // "emissions", "warming"), but they were looked up only after stemming, so
-  // these articles had no topic and Topics could not rank them at all.
-  const technologyHistory = Array.from({ length: 3 }, () => feedback('Linux kernel software', '', 1));
-  it('topics: recognises the inflected words the synonym groups list', () => {
-    for (const [title, history] of [
-      ['Deep learning breakthrough', technologyHistory],
-      ['Armed forces on alert', [feedback('Navy patrol', '', 1)]],
-      ['Emissions fall as warming slows', [feedback('Physics research', '', 1)]],
-    ] as const) {
-      const items = [article('neutral', 'Garden compost tips', '', sameTime), article('match', title, '', sameTime)];
-      expect(ids(rankInterestingArticles(items, [...history], now, 'topics'))).toEqual(['match', 'neutral']);
-    }
-  });
+  // Regression anchor for profile normalisation (kept after removing the
+  // dedicated Topics method): many upvotes must not swamp one topic-only vote.
 
-  it('topics: does not stretch a listed word to its other inflections', () => {
-    // "learning" means AI in the synonym list; "learn" and "warm" alone do not.
-    const items = [article('neutral', 'Garden compost tips', '', sameTime), article('learn', 'Learn to bake on a warm day', '', sameTime)];
-    const history = [...technologyHistory, feedback('Physics research', '', 1)];
-    expect(ids(rankInterestingArticles(items, history, now, 'topics'))).toEqual(['neutral', 'learn']);
-  });
 
   it('personal-news: bounds diversity reranking so large candidate sets stay fast', () => {
     const words = ['policy', 'chip', 'energy', 'market', 'climate', 'rocket', 'vaccine', 'battery', 'satellite', 'election'];
@@ -348,14 +297,23 @@ describe('correctness fixes for the existing term models', () => {
 });
 
 describe('algorithm registry and selection contract', () => {
-  it('keeps the default and all legacy algorithms, then lists external experiments', () => {
+  it('keeps the default, the surviving methods, then lists external experiments', () => {
     expect(DEFAULT_INTERESTING_ALGORITHM).toBe('current');
     expect(INTERESTING_ALGORITHMS.map((a) => a.value)).toEqual([
-      'current', 'weighted-idf', 'synonyms', 'topics', 'combined', 'microsoft-news', 'personal-news', 'intelligence-next',
+      'current', 'microsoft-news', 'personal-news', 'intelligence-next',
       'gdelt', 'gdelt-github', 'gdelt-hn', 'hn-lob', 'all-four', 'custom', 'soft-balanced-margin',
     ]);
     expect(INTERESTING_ALGORITHMS.every((a) => isInterestingAlgorithm(a.value))).toBe(true);
     for (const value of ['', 'Current', 'intelligence', null, undefined, 3]) expect(isInterestingAlgorithm(value)).toBe(false);
+  });
+
+  it('falls back to Current for removed or unknown saved choices', () => {
+    // The consolidation removed weighted-idf, synonyms, topics and combined;
+    // stored preferences carrying those values fall back to the default.
+    for (const removed of ['weighted-idf', 'synonyms', 'topics', 'combined']) {
+      expect(isInterestingAlgorithm(removed)).toBe(false);
+    }
+    expect(DEFAULT_INTERESTING_ALGORITHM).toBe('current');
   });
 
   it('uses Intelligence Next as the base and lets measured evidence change nearby ranks (I5)', () => {
@@ -405,14 +363,14 @@ describe('algorithm registry and selection contract', () => {
 });
 
 describe('soft-balanced-margin (semantic) method', () => {
-  it('is registered as a fifteenth method with the existing fourteen untouched', () => {
+  it('is registered with the surviving methods untouched', () => {
     expect(isInterestingAlgorithm('soft-balanced-margin')).toBe(true);
-    expect(INTERESTING_ALGORITHMS).toHaveLength(15);
-    expect(new Set(INTERESTING_ALGORITHMS.map((item) => item.value)).size).toBe(15);
-    const legacy = ['current', 'weighted-idf', 'synonyms', 'topics', 'combined', 'microsoft-news', 'personal-news',
+    expect(INTERESTING_ALGORITHMS).toHaveLength(11);
+    expect(new Set(INTERESTING_ALGORITHMS.map((item) => item.value)).size).toBe(11);
+    const expected = ['current', 'microsoft-news', 'personal-news',
       'intelligence-next', 'gdelt', 'gdelt-github', 'gdelt-hn', 'hn-lob', 'all-four', 'custom'];
-    legacy.forEach((value, index) => expect(INTERESTING_ALGORITHMS[index].value).toBe(value));
-    expect(INTERESTING_ALGORITHMS[14]).toEqual({ value: 'soft-balanced-margin', label: 'Soft margin (semantic)' });
+    expected.forEach((value, index) => expect(INTERESTING_ALGORITHMS[index].value).toBe(value));
+    expect(INTERESTING_ALGORITHMS[10]).toEqual({ value: 'soft-balanced-margin', label: 'Soft margin (semantic)' });
   });
 
   const now = Date.parse('2026-01-15T12:00:00Z');

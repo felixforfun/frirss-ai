@@ -44,6 +44,15 @@ la release publiée.
   identique) et la classification est enregistrée ; le TTL de 24 h du cache
   serveur rouvre la question quand le flux publie à nouveau.
 
+- **Le menu des méthodes de classement perd quatre expériences lexicales.**
+  Le Bake-off du registre (3 000 articles les plus récents, découpage
+  chronologique référence/évaluation, IC bootstrap 95 %) n'a trouvé aucune
+  configuration où *Weighted terms + IDF*, *Synonyms + stemming*,
+  *Topic / interest profiles* ou *Combined* battent la méthode par défaut,
+  pendant qu'elles alourdissent chaque classement. Le menu passe de quinze à
+  onze méthodes ; un choix enregistré qui porte une méthode supprimée retombe
+  sur *Current*.
+
 - **« Tout marquer comme lu » demande par une boîte de dialogue** (issue #17,
   signalée par @alasdair64) au lieu de changer le bouton en « Confirmer ? » :
   ce second état tombait sous le curseur, si bien qu'un double-clic le validait

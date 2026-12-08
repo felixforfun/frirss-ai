@@ -21,13 +21,19 @@ describe('useInterestingAlgorithm', () => {
       expect(readSavedInterestingAlgorithm()).toBe(value);
     }
     expect(INTERESTING_ALGORITHMS.map((a) => a.value)).toEqual([
-      'current', 'weighted-idf', 'synonyms', 'topics', 'combined', 'microsoft-news', 'personal-news', 'intelligence-next',
+      'current', 'microsoft-news', 'personal-news', 'intelligence-next',
       'gdelt', 'gdelt-github', 'gdelt-hn', 'hn-lob', 'all-four', 'custom', 'soft-balanced-margin',
     ]);
   });
 
   it('falls back to the default for an unknown stored value', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'removed-experiment');
+    const { result } = renderHook(() => useInterestingAlgorithm());
+    expect(result.current[0]).toBe('current');
+  });
+
+  it('falls back to the default for a choice removed in the consolidation', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'weighted-idf');
     const { result } = renderHook(() => useInterestingAlgorithm());
     expect(result.current[0]).toBe('current');
   });
@@ -44,9 +50,9 @@ describe('useInterestingAlgorithm', () => {
 
   it('ignores values that are not algorithms', () => {
     const { result } = renderHook(() => useInterestingAlgorithm());
-    act(() => result.current[1]('topics'));
+    act(() => result.current[1]('microsoft-news'));
     act(() => result.current[1]('nope'));
-    expect(result.current[0]).toBe('topics');
+    expect(result.current[0]).toBe('microsoft-news');
   });
 
   it('still works when storage throws', () => {
@@ -54,7 +60,7 @@ describe('useInterestingAlgorithm', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
     const { result } = renderHook(() => useInterestingAlgorithm());
     expect(result.current[0]).toBe('current');
-    act(() => result.current[1]('combined'));
-    expect(result.current[0]).toBe('combined');
+    act(() => result.current[1]('personal-news'));
+    expect(result.current[0]).toBe('personal-news');
   });
 });

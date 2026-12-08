@@ -145,15 +145,11 @@ export function legacySignalsToEvidence(signals: ExternalSignalsByUrl): External
   return evidence;
 }
 
-export type InterestingAlgorithm = 'current' | 'weighted-idf' | 'synonyms' | 'topics' | 'combined' | 'microsoft-news' | 'personal-news' | 'intelligence-next'
+export type InterestingAlgorithm = 'current' | 'microsoft-news' | 'personal-news' | 'intelligence-next'
   | 'gdelt' | 'gdelt-github' | 'gdelt-hn' | 'hn-lob' | 'all-four' | 'custom' | 'soft-balanced-margin';
 
 export const INTERESTING_ALGORITHMS: Array<{ value: InterestingAlgorithm; label: string }> = [
   { value: 'current', label: 'Current' },
-  { value: 'weighted-idf', label: 'Weighted terms + IDF' },
-  { value: 'synonyms', label: 'Synonyms + stemming' },
-  { value: 'topics', label: 'Topic / interest profiles' },
-  { value: 'combined', label: 'Combined' },
   { value: 'microsoft-news', label: 'MS NewsRec' },
   { value: 'personal-news', label: 'Personal News' },
   { value: 'intelligence-next', label: 'Intelligence Next' },
@@ -281,65 +277,6 @@ function polarityProfiles<T>(
     return profile;
   };
   return { positive: build(1), negative: build(-1) };
-}
-
-function rankByTermModel(
-  articles: Article[],
-  feedback: ArticleFeedback[],
-  now: number,
-  mode: 'weighted-idf' | 'synonyms',
-): Article[] {
-  const termsFor = mode === 'synonyms' ? normalizedTokens : tokenize;
-  const candidates = articles.map((article) => ({ article, terms: termsFor(articleText(article)) }));
-  const examples = feedback
-    .filter((item) => validVote(item.vote))
-    .map((item) => ({ vote: item.vote, terms: termsFor(`${item.title} ${item.summary} ${item.content}`) }));
-
-  // IDF comes from the candidate articles only (see candidateDocumentFrequency).
-  // Both modes apply it: they differ only in how term forms are normalised.
-  const df = candidateDocumentFrequency(candidates.map((item) => item.terms));
-  const idf = (term: string) => Math.log((candidates.length + 1) / ((df.get(term) ?? 0) + 1)) + 1;
-
-  // Rocchio-style profiles: the share of upvotes and the share of downvotes
-  // that contain each term. IDF belongs only in candidate scoring; weighting
-  // both stages squares the rarity effect.
-  const { positive: liked, negative: disliked } = polarityProfiles(
-    examples.map((example) => ({ vote: example.vote, keys: example.terms })),
-    () => 1,
-    'per-example',
-  );
-
-  const scored = candidates.map(({ article, terms }) => {
-    let positive = 0;
-    let negative = 0;
-    for (const term of terms) {
-      const rarity = idf(term);
-      positive += (liked.get(term) ?? 0) * rarity;
-      negative += (disliked.get(term) ?? 0) * rarity;
-    }
-    const score = (positive - negative * 1.25) / Math.max(1, Math.sqrt(terms.size)) + freshness(article, now);
-    return { article, score };
-  });
-  return scored.sort((a, b) => b.score - a.score).map(({ article }) => article);
-}
-
-function rankTopics(articles: Article[], feedback: ArticleFeedback[], now: number): Article[] {
-  // Share of upvotes and share of downvotes touching each topic, normalised per
-  // polarity, so a topic that is in every downvote is not rescued by a few of
-  // many upvotes.
-  const { positive, negative } = polarityProfiles(
-    feedback
-      .filter((item) => validVote(item.vote))
-      .map((item) => ({ vote: item.vote, keys: topicSet(`${item.title} ${item.summary} ${item.content}`, true) })),
-    () => 1,
-    'per-example',
-  );
-  return articles.map((article) => {
-    const topics = topicSet(articleText(article), true);
-    let score = 0;
-    for (const topic of topics) score += (positive.get(topic) ?? 0) - (negative.get(topic) ?? 0);
-    return { article, score: score / Math.max(1, topics.size) + freshness(article, now) };
-  }).sort((a, b) => b.score - a.score).map(({ article }) => article);
 }
 
 /** Candidates reranked for diversity by Personal News; the rest keep relevance order. */
@@ -732,27 +669,10 @@ export function rankInterestingArticles(
   }
   if (algorithm === 'current') return rankCurrent(articles, feedback, now);
   if (algorithm === 'intelligence-next') return rankIntelligenceNext(articles, feedback, now, context);
-  if (algorithm === 'weighted-idf') return rankByTermModel(articles, feedback, now, 'weighted-idf');
-  if (algorithm === 'synonyms') return rankByTermModel(articles, feedback, now, 'synonyms');
-  if (algorithm === 'topics') return rankTopics(articles, feedback, now);
   if (algorithm === 'microsoft-news') return rankMicrosoftNews(articles, feedback, now);
   if (algorithm === 'personal-news') return rankPersonalNews(articles, feedback, now);
 
-  const weighted = rankByTermModel(articles, feedback, now, 'weighted-idf');
-  const synonyms = rankByTermModel(articles, feedback, now, 'synonyms');
-  const topics = rankTopics(articles, feedback, now);
-  // Object identity, not article.id, prevents collisions from duplicate or missing IDs.
-  const rankMaps = [weighted, synonyms, topics].map(
-    (ranked) => new Map(ranked.map((article, index) => [article, index])),
-  );
-  const scores = new Map<Article, number>();
-  for (const article of articles) {
-    const score = rankMaps.reduce(
-      (sum, ranks, index) => sum + 1 / (20 + (ranks.get(article) ?? articles.length)) * [0.45, 0.3, 0.25][index],
-      0,
-    );
-    scores.set(article, score);
-  }
-  const combined = [...articles].sort((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0));
-  return diversify(combined);
+  // Unreachable for the remaining registry values (all handled above); the
+  // incumbent stands as the safe terminal default.
+  return rankCurrent(articles, feedback, now);
 }
