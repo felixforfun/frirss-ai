@@ -26,6 +26,24 @@ la release publiée.
 
 ## Corrections et améliorations
 
+- **Le curseur « Publisher consensus » de la méthode Custom agit vraiment.**
+  Les réponses de `/coverage` n'alimentaient qu'un compteur d'affichage :
+  aucun créneau d'évidence `consensus` n'était construit, donc le poids
+  consensus (40 par défaut) ne changeait jamais le classement pendant que
+  chaque cohorte payait les embeddings. La couverture est désormais versée
+  dans la carte d'évidence — grappe mesurée → boost mesuré, zéro origine →
+  « rien trouvé », hors fenêtre 48 h → neutre.
+
+- **La classification « Sites peu fréquents » est de nouveau persistée.**
+  Depuis le renforcement de la définition (v4, octobre), les flux à historique
+  trop mince (<2 articles sur 90 jours ou fenêtre <30 jours) étaient comptés
+  comme erreurs de scan : la classification n'était jamais enregistrée, donc
+  chaque visite repartait d'un scan complet de plusieurs minutes — interrompu
+  par la moindre navigation — et la vue restait vide. Un historique trop mince
+  est désormais classé « non éligible » (son résultat dans la vue est
+  identique) et la classification est enregistrée ; le TTL de 24 h du cache
+  serveur rouvre la question quand le flux publie à nouveau.
+
 - **Le menu des méthodes de classement perd quatre expériences lexicales.**
   Le Bake-off du registre (3 000 articles les plus récents, découpage
   chronologique référence/évaluation, IC bootstrap 95 %) n'a trouvé aucune

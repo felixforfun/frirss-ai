@@ -109,6 +109,10 @@ export interface CoverageEntry {
   origins: number;
   publishers: string[];
   clusterId: string;
+  /** min(1, ln(origins)/ln(6)); absent on pre-boost server images. */
+  boost?: number;
+  /** Outside the 48 h coverage window: neutral, not-applicable. */
+  excluded?: boolean;
 }
 export type CoverageResponse = {
   status: 'ok' | 'partial' | 'provider-unavailable';

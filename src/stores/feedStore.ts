@@ -453,8 +453,18 @@ async function fetchInfrequentArticles(
           }
           times.sort((a, b) => a - b);
           if (times.length < 2 || times[times.length - 1] - times[0] < INFREQUENT_MIN_HISTORY_MS) {
-            scanHadErrors = true;
-            console.warn('[FriRSS] infrequent-sites: insufficient history; classification inconclusive:', feed.id);
+            // Thin history is NOT an error: with fewer than two in-window
+            // articles (or a span under 30 days) the definition is not
+            // demonstrable today, and that stays true until new articles
+            // arrive — re-running the scan tomorrow would find the same
+            // thing. Treating it as inconclusive poisoned `scanHadErrors`,
+            // so the classification was never persisted and EVERY visit
+            // paid a full multi-minute rescan (which any navigation away
+            // aborts, leaving the view empty forever). Mark the feed not
+            // eligible — its outcome in the view is identical — and let
+            // the save proceed; the 24 h cache TTL re-opens the question
+            // once the feed publishes again.
+            if (shouldContinue()) onArticles?.([], feed.id);
             continue;
           }
           const intervals = times.slice(1).map((t, i) => t - times[i]);

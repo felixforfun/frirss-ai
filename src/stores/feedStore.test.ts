@@ -2008,7 +2008,7 @@ describe('feedStore.loadArticles — Infrequent sites classification cache', () 
     expect(useFeedStore.getState().loading).toBe(false);
   });
 
-  it('does not persist an inconclusive scan that produced no usable history', async () => {
+  it('caches a scan whose only outcome is thin history — thin history is not an error', async () => {
     vi.mocked(backendApi.getInfrequentFeedCache).mockResolvedValueOnce({ cached: false, feedIds: [] });
     vi.mocked(api.getStreamContents).mockResolvedValue({ items: [], continuation: null } as never);
     useFeedStore.setState({
@@ -2019,12 +2019,15 @@ describe('feedStore.loadArticles — Infrequent sites classification cache', () 
 
     await useFeedStore.getState().loadArticles();
 
-    // The scan ran, but an empty stream cannot establish a 30-day observation
-    // span — the classification is unknown, so nothing may be cached.
+    // An empty stream cannot establish a 30-day observation span, but that
+    // outcome is deterministic: re-running the scan tomorrow would find the
+    // same thing. Persisting the not-eligible result keeps the classification
+    // cacheable so the next visit does not pay the full rescan again; the
+    // 24 h cache TTL re-opens the question once the feed publishes.
     expect(api.getStreamContents).toHaveBeenCalledWith(
       'feed/one', 8, null, null, { signal: expect.any(AbortSignal) },
     );
-    expect(backendApi.saveInfrequentFeedCache).not.toHaveBeenCalled();
+    expect(backendApi.saveInfrequentFeedCache).toHaveBeenCalledWith(['feed/one'], []);
     expect(useFeedStore.getState().loading).toBe(false);
   });
 
@@ -2138,8 +2141,8 @@ describe('feedStore.loadArticles — Infrequent sites classification cache', () 
 
 describe('feedStore.loadArticles — Infrequent sites definition enforcement', () => {
   // The definition (rolling 90-day window; ≥30 days of history; ≥2 articles;
-  // mean AND median interval ≥ 7 days; insufficient evidence → inconclusive,
-  // never eligible). These tests pin the behaviour of the classifier against
+  // mean AND median interval ≥ 7 days; insufficient evidence → not eligible
+  // for the view, and persisted as such so it is not re-scanned every visit). These tests pin the behaviour of the classifier against
   // hand-computed publication histories, not just the current heuristics.
   const DAY_SECONDS = 24 * 60 * 60;
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -2323,7 +2326,7 @@ describe('feedStore.loadArticles — Infrequent sites definition enforcement', (
     expect(useFeedStore.getState().infrequentFeedIds).toEqual(['feed/lull']);
   });
 
-  it('treats insufficient history as inconclusive — never eligible, never cached', async () => {
+  it('caches thin history as not eligible instead of blocking the save forever', async () => {
     // Two articles four days apart: the sample cannot establish 30 days.
     scanMockOnly([item('feed/new', 2), item('feed/new', 6)]);
     useFeedStore.setState({
@@ -2334,12 +2337,12 @@ describe('feedStore.loadArticles — Infrequent sites definition enforcement', (
 
     await useFeedStore.getState().loadArticles();
 
-    expect(backendApi.saveInfrequentFeedCache).not.toHaveBeenCalled();
+    expect(backendApi.saveInfrequentFeedCache).toHaveBeenCalledWith(['feed/new'], []);
     expect(useFeedStore.getState().articles).toEqual([]);
     expect(useFeedStore.getState().infrequentFeedIds).toEqual([]);
   });
 
-  it('treats a single-article sample as inconclusive', async () => {
+  it('caches a single-article sample as not eligible', async () => {
     scanMockOnly([item('feed/solo', 40)]);
     useFeedStore.setState({
       filter: 'infrequent',
@@ -2349,7 +2352,7 @@ describe('feedStore.loadArticles — Infrequent sites definition enforcement', (
 
     await useFeedStore.getState().loadArticles();
 
-    expect(backendApi.saveInfrequentFeedCache).not.toHaveBeenCalled();
+    expect(backendApi.saveInfrequentFeedCache).toHaveBeenCalledWith(['feed/solo'], []);
   });
 
   it('treats an exhausted scan budget as inconclusive — incomplete evidence must not reject', async () => {
