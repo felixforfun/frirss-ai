@@ -14,10 +14,6 @@ afterEach(cleanup);
 
 const LABELS = [
   'Current',
-  'Weighted terms + IDF',
-  'Synonyms + stemming',
-  'Topic / interest profiles',
-  'Combined',
   'MS NewsRec',
   'Personal News',
   'Intelligence Next',
