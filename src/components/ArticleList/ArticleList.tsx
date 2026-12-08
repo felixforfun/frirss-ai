@@ -46,7 +46,7 @@ import type { Article, Filter } from '../../types';
 import { useIntelligenceFeedback } from '../../hooks/useIntelligenceFeedback';
 import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
-  type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
+  type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
 } from '../../lib/intelligenceRanking';
 import { getCoverage, getExternalSignals, getSemanticScores, type CoverageEntry, type ExternalSignalArticle, type ExternalSignalsV2 } from '../../api/intelligence';
 import {
@@ -1009,6 +1009,23 @@ export default function ArticleList() {
         }
         if (coverage) {
           setArticleCoverage(coverage.coverage);
+          // Publisher consensus is a signal source, not just a UI counter:
+          // the coverage response carries the measured boost per article, so
+          // it must land in the evidence map or the consensus slider (Custom)
+          // does nothing while every cohort still pays for the embeddings.
+          // A cluster with origins has a measured boost; zero origins is an
+          // informative "looked, nothing found"; entries outside the 48 h
+          // window are neutral on the wire.
+          const consensus: TimedEvidenceByUrl = {};
+          for (const [url, entry] of Object.entries(coverage.coverage)) {
+            const state: ExternalEvidence['state'] = entry.excluded
+              ? 'not-applicable'
+              : entry.origins > 0 ? 'measured' : 'none';
+            consensus[url] = {
+              consensus: { state, value: state === 'measured' ? entry.boost : undefined, source: 'consensus', fetchedAt },
+            };
+          }
+          applyEvidence.current((previous) => mergeEvidence(previous, consensus, fetchedAt, publishedByUrlRef.current));
           const counts = coverageCounts(latestArticlesRef.current.slice(0, ACQUISITION_CAP), externalSignalSources, evidenceRef.current);
           useDiscoveryCoverageStore.getState().set(counts.measured, counts.candidates);
         }
