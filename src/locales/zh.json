@@ -27,6 +27,9 @@
     "editFeed": "编辑订阅源",
     "openSite": "打开站点",
     "autoExtract": "自动获取全文",
+    "boostFeed": "提升此订阅源",
+    "unboostFeed": "取消提升",
+    "boostedFeed": "已提升的订阅源",
     "unsubscribe": "取消订阅",
     "rename": "重命名",
     "renameFeed": "重命名订阅源",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "添加关键词…",
       "priorityKeywordsAdd": "添加",
       "priorityKeywordsRemove": "删除关键词 {{keyword}}",
-      "priorityKeywordsFinePrint": "匹配标题中的完整单词，不区分大小写。最多 {{max}} 个关键词。自动保存到您的账户。"
+      "priorityKeywordsFinePrint": "匹配标题中的完整单词，不区分大小写。最多 {{max}} 个关键词。自动保存到您的账户。",
+      "boostedFeedsTitle": "提升的订阅源",
+      "boostedFeedsHelp": "这些订阅源最新的未读文章将置顶显示在“有趣”列表最上方，位于优先关键词之下。无论选择哪种排序方法都生效。",
+      "boostedFeedsEmpty": "还没有提升的订阅源。在侧边栏右键点击订阅源，然后选择“提升此订阅源”。",
+      "boostedFeedsRemove": "取消提升 {{feed}}"
     }
   },
   "login": {

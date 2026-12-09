@@ -43,6 +43,17 @@ la release publiée.
   classé, dans l'ordre de chargement. Le plafond décide de ce qui est classé,
   pas de ce qui est montré : rien ne disparaît de la vue.
 
+- **« Booster ce flux » dans le menu contextuel de la barre latérale.** Les
+  articles non lus du flux passent en tête de la liste Intéressant, sous les
+  mots-clés personnels, quel que soit la méthode de classement choisie. Un
+  petit repère ▲ marque le flux boosté dans la barre latérale ; la bascule ne
+  relance pas le classement, elle réordonne. Le plafond de 10 articles par
+  flux reste en vigueur : un flux boosté épingle ses plus récents articles non
+  lus, le surplus reste dans la queue normale — le boost reste un pur
+  réordonnage. La liste des flux boostés se gère dans Réglages → Pondération
+  du classement, sous les mots-clés personnels (suppression seule : booster
+  vit au menu contextuel, où le flux est sous la main).
+
 ## Corrections et améliorations
 
 - **Le curseur « Publisher consensus » de la méthode Custom agit vraiment.**

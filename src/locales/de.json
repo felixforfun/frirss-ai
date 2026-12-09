@@ -28,6 +28,9 @@
     "editFeed": "Feed bearbeiten",
     "openSite": "Website öffnen",
     "autoExtract": "Volltext automatisch",
+    "boostFeed": "Feed priorisieren",
+    "unboostFeed": "Priorisierung aufheben",
+    "boostedFeed": "Priorisierter Feed",
     "unsubscribe": "Abbestellen",
     "rename": "Umbenennen",
     "renameFeed": "Feed umbenennen",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "Schlüsselwort hinzufügen…",
       "priorityKeywordsAdd": "Hinzufügen",
       "priorityKeywordsRemove": "Schlüsselwort {{keyword}} entfernen",
-      "priorityKeywordsFinePrint": "Erkennt ganze Wörter im Titel, ohne Groß-/Kleinschreibung. Bis zu {{max}} Schlüsselwörter. Wird automatisch in Ihrem Konto gespeichert."
+      "priorityKeywordsFinePrint": "Erkennt ganze Wörter im Titel, ohne Groß-/Kleinschreibung. Bis zu {{max}} Schlüsselwörter. Wird automatisch in Ihrem Konto gespeichert.",
+      "boostedFeedsTitle": "Priorisierte Feeds",
+      "boostedFeedsHelp": "Die neuesten ungelesenen Artikel dieser Feeds erscheinen oben in der Liste „Interessant“, unterhalb der eigenen Schlüsselwörter. Gilt unabhängig von der gewählten Rangfolge-Methode.",
+      "boostedFeedsEmpty": "Noch keine priorisierten Feeds. Rechtsklick auf einen Feed in der Seitenleiste und „Feed priorisieren“ wählen.",
+      "boostedFeedsRemove": "Priorisierung von {{feed}} aufheben"
     }
   },
   "login": {

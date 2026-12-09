@@ -28,6 +28,9 @@
     "editFeed": "Modifier le flux",
     "openSite": "Ouvrir le site",
     "autoExtract": "Article complet auto",
+    "boostFeed": "Boost this feed",
+    "unboostFeed": "Remove feed boost",
+    "boostedFeed": "Boosted feed",
     "unsubscribe": "Se désabonner",
     "rename": "Renommer",
     "renameFeed": "Renommer le flux",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "Add keyword…",
       "priorityKeywordsAdd": "Add",
       "priorityKeywordsRemove": "Remove keyword {{keyword}}",
-      "priorityKeywordsFinePrint": "Matches whole words in the title, case-insensitive. Up to {{max}} keywords. Saves automatically to your account."
+      "priorityKeywordsFinePrint": "Matches whole words in the title, case-insensitive. Up to {{max}} keywords. Saves automatically to your account.",
+      "boostedFeedsTitle": "Boosted feeds",
+      "boostedFeedsHelp": "The newest unread articles of these feeds move to the top of the Interesting list, below your priority keywords. Applies regardless of the selected ranking method.",
+      "boostedFeedsEmpty": "No boosted feeds yet. Right-click a feed in the sidebar and choose “Boost this feed”.",
+      "boostedFeedsRemove": "Remove boost from {{feed}}"
     }
   },
   "login": {

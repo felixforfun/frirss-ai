@@ -22,11 +22,15 @@ vi.mock('../../stores/feedStore', () => ({
 
 const pushToast = vi.fn();
 const noop = () => {};
+let boostedFeeds: string[] = [];
+const setBoostedFeeds = vi.fn((next: string[]) => { boostedFeeds = next; });
 const uiStoreState = () => ({
   feedSettings: {},
   setFeedAutoExtract: noop,
   setFeedLayout: noop,
   pushToast,
+  boostedFeeds,
+  setBoostedFeeds,
 });
 
 vi.mock('../../stores/uiStore', () => ({
@@ -57,7 +61,7 @@ function renderMenu(target: MenuTarget) {
 
 const container = () => document.body.querySelector('.py-1')!;
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); boostedFeeds = []; setBoostedFeeds.mockClear(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('menu on a subscribed feed', () => {
@@ -69,6 +73,7 @@ describe('menu on a subscribed feed', () => {
       'sidebar.rename',
       'sidebar.openSite',
       'sidebar.autoExtract',
+      'sidebar.boostFeed',
       'sidebar.startPage',
       'sidebar.feedLayoutThisFeed',
       'sidebar.unsubscribe',
@@ -84,6 +89,26 @@ describe('menu on a subscribed feed', () => {
   it('shows the feed name in the header', () => {
     renderMenu({ kind: 'feed', feed });
     expect(container().textContent).toContain('The Register');
+  });
+
+  it('boosts the feed on click, and offers to remove the boost once boosted', () => {
+    renderMenu({ kind: 'feed', feed });
+    fireEvent.click(screen.getByText('sidebar.boostFeed').closest('button')!);
+    expect(setBoostedFeeds).toHaveBeenCalledWith(['feed/1']);
+
+    boostedFeeds = ['feed/1'];
+    cleanup();
+    renderMenu({ kind: 'feed', feed });
+    expect(screen.getByText('sidebar.unboostFeed')).toBeTruthy();
+    fireEvent.click(screen.getByText('sidebar.unboostFeed').closest('button')!);
+    expect(setBoostedFeeds).toHaveBeenLastCalledWith([]);
+  });
+
+  it('keeps other feeds boosted when removing one', () => {
+    boostedFeeds = ['feed/0', 'feed/1'];
+    renderMenu({ kind: 'feed', feed });
+    fireEvent.click(screen.getByText('sidebar.unboostFeed').closest('button')!);
+    expect(setBoostedFeeds).toHaveBeenLastCalledWith(['feed/0']);
   });
 
   it('opens the rename page in place', () => {
@@ -108,6 +133,7 @@ describe('menu on a global or virtual view', () => {
     expect(text).not.toContain('sidebar.rename');
     expect(text).not.toContain('sidebar.openSite');
     expect(text).not.toContain('sidebar.autoExtract');
+    expect(text).not.toContain('sidebar.boostFeed');
     expect(text).not.toContain('sidebar.unsubscribe');
     expect(text).not.toContain('sidebar.feedLayoutThisFeed');
   });

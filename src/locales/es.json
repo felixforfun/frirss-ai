@@ -27,6 +27,9 @@
     "editFeed": "Editar la fuente",
     "openSite": "Abrir el sitio",
     "autoExtract": "Artículo completo automático",
+    "boostFeed": "Impulsar este feed",
+    "unboostFeed": "Quitar el impulso del feed",
+    "boostedFeed": "Feed impulsado",
     "unsubscribe": "Cancelar suscripción",
     "rename": "Renombrar",
     "renameFeed": "Renombrar la fuente",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "Añadir palabra clave…",
       "priorityKeywordsAdd": "Añadir",
       "priorityKeywordsRemove": "Eliminar la palabra clave {{keyword}}",
-      "priorityKeywordsFinePrint": "Coincide con palabras completas del título, sin distinguir mayúsculas. Hasta {{max}} palabras clave. Se guarda automáticamente en tu cuenta."
+      "priorityKeywordsFinePrint": "Coincide con palabras completas del título, sin distinguir mayúsculas. Hasta {{max}} palabras clave. Se guarda automáticamente en tu cuenta.",
+      "boostedFeedsTitle": "Feeds impulsados",
+      "boostedFeedsHelp": "Los artículos no leídos más recientes de estos feeds suben a la parte superior de la lista Interesante, debajo de tus palabras clave prioritarias. Se aplica sea cual sea el método de ordenación.",
+      "boostedFeedsEmpty": "Aún no hay feeds impulsados. Haz clic derecho sobre un feed en la barra lateral y elige «Impulsar este feed».",
+      "boostedFeedsRemove": "Quitar el impulso de {{feed}}"
     }
   },
   "login": {
