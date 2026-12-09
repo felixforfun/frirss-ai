@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FriRSS — Priority keywords mockup</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --line: #e4e4e0; --text: #1d1d1b;
+    --muted: #73736e; --accent: #2f6f4f; --accent-soft: #e8f3ed;
+    --chip-bg: #fff7e0; --chip-line: #ecd9a0; --chip-text: #7a5d10;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .stage { display: flex; gap: 28px; padding: 28px; max-width: 1280px; margin: 0 auto; flex-wrap: wrap; }
+  .frame { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .caption { font-size: 12.5px; color: var(--muted); padding: 8px 2px; max-width: 560px; }
+
+  /* ── Feed mockup ─────────────────────────────── */
+  .app { display: grid; grid-template-columns: 200px 1fr; width: 640px; height: 660px; }
+  .nav { background: #fbfbfa; border-right: 1px solid var(--line); padding: 14px 10px; }
+  .brand { font-weight: 700; font-size: 15px; padding: 2px 8px 12px; }
+  .nav a { display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px;
+    color: var(--text); text-decoration: none; font-size: 13.5px; }
+  .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav a .count { color: var(--muted); font-size: 12px; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    border-bottom: 1px solid var(--line); font-size: 13px; }
+  .toolbar select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; background: #fff; }
+  .toolbar .kw { margin-left: auto; display: flex; align-items: center; gap: 6px;
+    color: var(--muted); font-size: 12px; }
+  .toolbar .kw b { color: var(--chip-text); background: var(--chip-bg); border: 1px solid var(--chip-line);
+    padding: 2px 7px; border-radius: 99px; font-weight: 600; }
+  .list { overflow: hidden; }
+  .row { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .row .src { width: 34px; height: 34px; border-radius: 8px; background: #ececea; flex: none;
+    display: grid; place-items: center; font-weight: 700; font-size: 12px; color: var(--muted); }
+  .row h3 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+  .row .meta { font-size: 12px; color: var(--muted); }
+  .row .why { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .row.pinned { background: #fffdf4; border-left: 3px solid #e8c96a; padding-left: 13px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600;
+    color: var(--chip-text); background: var(--chip-bg); border: 1px solid var(--chip-line);
+    padding: 1px 8px; border-radius: 99px; margin-left: 8px; vertical-align: 1px; }
+  .pinhead { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #a3822a;
+    background: #fdf8e7; border-bottom: 1px solid #f1e3b3; padding: 4px 16px; font-weight: 600; }
+  .divider { border-bottom: 1px solid var(--line); }
+  .score { margin-left: auto; font-size: 11px; color: #b9b9b4; align-self: center; }
+
+  /* ── Settings mockup ─────────────────────────── */
+  .settings { width: 460px; height: 660px; display: flex; flex-direction: column; }
+  .s-head { padding: 16px 20px 10px; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .tabs span { padding: 9px 12px; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tabs span.active { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  .s-body { padding: 18px 20px; overflow: auto; }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field select { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; font-size: 13.5px; }
+  .sblock { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fdfdfc; }
+  .sblock h4 { margin: 0 0 2px; font-size: 13.5px; }
+  .sblock .hint { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft);
+    border: 1px solid #cfe4d8; color: var(--accent); border-radius: 99px; padding: 3px 6px 3px 10px;
+    font-size: 12.5px; font-weight: 600; }
+  .chip button { border: 0; background: transparent; color: var(--accent); cursor: pointer;
+    font-size: 13px; line-height: 1; padding: 0 4px; }
+  .addrow { display: flex; gap: 6px; }
+  .addrow input { flex: 1; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .addrow button { padding: 7px 12px; border: 1px solid var(--accent); background: var(--accent);
+    color: #fff; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .foot { font-size: 11.5px; color: var(--muted); margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div>
+    <h1>1 · In the feed — Interesting view</h1>
+    <div class="sub">Keyword matches jump to the top as a pinned group (kept in their normal relative
+      order), everything else continues untouched underneath. A badge names the keyword that caught each article.</div>
+    <div class="frame app">
+      <div class="nav">
+        <div class="brand">FriRSS</div>
+        <a href="#">All feeds <span class="count">142</span></a>
+        <a href="#">Starred <span class="count">3</span></a>
+        <a class="active" href="#">Interesting <span class="count">27</span></a>
+        <a href="#">Infrequent sites <span class="count">4</span></a>
+        <a href="#">Labels ▾</a>
+      </div>
+      <div class="main">
+        <div class="toolbar">
+          Ranking: <select><option>Custom</option></select>
+          <span class="kw">Pinned by <b>2 keywords pinned</b></span>
+        </div>
+        <div class="list">
+          <div class="pinhead">Pinned — match your keywords</div>
+          <div class="row pinned">
+            <div class="src">GT</div>
+            <div style="min-width:0">
+              <h3>OpenAI ships GPT-6 preview with agentic tool use<span class="badge">⤒ gpt</span></h3>
+              <div class="meta">The Verge · 2 h ago</div>
+              <div class="why">Would rank #7 by Custom · moved up by keyword</div>
+            </div>
+            <div class="score">pinned</div>
+          </div>
+          <div class="row pinned">
+            <div class="src">HE</div>
+            <div style="min-width:0">
+              <h3>Fresh Rust compiler release cuts build times 30%<span class="badge">⤒ rust</span></h3>
+              <div class="meta">Hacker News · 5 h ago</div>
+              <div class="why">Would rank #12 by Custom · moved up by keyword</div>
+            </div>
+            <div class="score">pinned</div>
+          </div>
+          <div class="divider"></div>
+          <div class="row">
+            <div class="src">AR</div>
+            <div style="min-width:0">
+              <h3>European regulators draft new AI liability rules</h3>
+              <div class="meta">Ars Technica · 3 h ago</div>
+              <div class="why">Top personal match (consensus + HN evidence)</div>
+            </div>
+            <div class="score">1</div>
+          </div>
+          <div class="row">
+            <div class="src">WR</div>
+            <div style="min-width:0">
+              <h3>WireGuard 1.1 lands in the Linux kernel</h3>
+              <div class="meta">Ars Technica · 6 h ago</div>
+              <div class="why">Personal match</div>
+            </div>
+            <div class="score">2</div>
+          </div>
+          <div class="row">
+            <div class="src">GU</div>
+            <div style="min-width:0">
+              <h3>Gardening: preparing beds for winter</h3>
+              <div class="meta">Gartenblog · 8 h ago</div>
+              <div class="why">Below threshold, still listed</div>
+            </div>
+            <div class="score">17</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">The grey «would rank» note and the position numbers are part of this mockup only —
+      in the app the pinned group would simply sit above the usual ordering, badge included.</div>
+  </div>
+
+  <div>
+    <h1>2 · In Settings — Preferences → Ranking</h1>
+    <div class="sub">A «Priority keywords» block in the same tab as the method and the Custom sliders.
+      Saves to your account (like the Custom weights), so phone and browser agree.</div>
+    <div class="frame settings">
+      <div class="s-head">
+        <div style="font-weight:700">Preferences</div>
+        <div style="font-size:12px;color:var(--muted)">Ranking of the Interesting view</div>
+      </div>
+      <div class="tabs"><span>General</span><span>Feeds</span><span class="active">Ranking</span><span>Appearance</span></div>
+      <div class="s-body">
+        <div class="field">
+          <label>Ranking method</label>
+          <select><option>Custom</option><option>Current</option><option>Intelligence Next</option><option>Soft margin (semantic)</option></select>
+        </div>
+        <div class="field">
+          <label>External influence · 40 %</label>
+          <div style="height:6px;border-radius:3px;background:#e9e9e5;position:relative">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:40%;background:var(--accent);border-radius:3px"></div>
+          </div>
+        </div>
+        <div class="sblock">
+          <h4>Priority keywords</h4>
+          <div class="hint">Articles whose <b>title</b> contains one of these words jump to the top of
+            the Interesting list. Case-insensitive, matches whole words.</div>
+          <div class="chips">
+            <span class="chip">rust <button>×</button></span>
+            <span class="chip">freshrss <button>×</button></span>
+            <span class="chip">homelab <button>×</button></span>
+            <span class="chip">wireguard <button>×</button></span>
+          </div>
+          <div class="addrow">
+            <input placeholder="Add keyword… (Enter)">
+            <button>Add</button>
+          </div>
+          <div class="foot">Max 20 keywords · matches title only · autosaves to your account</div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">Toggle alternative if you want it later: «Apply in All feeds too» checkbox inside the same block.</div>
+  </div>
+</div>
+</body>
+</html>

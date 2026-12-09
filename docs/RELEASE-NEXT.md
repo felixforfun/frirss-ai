@@ -24,6 +24,14 @@ la release publiée.
   n'affiche pas — le résumé cède la place à l'extrait du corps qui a fait
   sortir l'article.
 
+- **Mots-clés personnels dans la vue Intéressant.** Dans Réglages → Pondération
+  du classement, le lecteur définit jusqu'à 20 mots-clés : les articles dont le
+  titre en contient un (mot entier, insensible à la casse) passent en tête de
+  la liste Intéressant, au-dessus du classement de la méthode choisie, avec un
+  badge nommant le mot-clé. La préférence se synchronise au compte comme les
+  poids personnalisés ; l'édition ne relance pas le classement, elle ne fait
+  que réordonner.
+
 ## Corrections et améliorations
 
 - **Le curseur « Publisher consensus » de la méthode Custom agit vraiment.**

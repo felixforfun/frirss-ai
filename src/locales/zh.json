@@ -118,7 +118,8 @@
     "rankingAlgorithm": "算法",
     "rankingAlgorithmRow": "排序算法",
     "rankingAlgorithmLabel": "“感兴趣”排序算法",
-    "rankingAlgorithmHint": "选择“感兴趣”的排序算法"
+    "rankingAlgorithmHint": "选择“感兴趣”的排序算法",
+    "pinnedByKeyword": "已置顶：匹配您的优先关键词 {{keyword}}"
   },
   "articleRow": {
     "markRead": "标为已读",
@@ -571,7 +572,13 @@
       "coverage": "{{measured}} of {{candidates}} candidates measured",
       "coverageNone": "No measured evidence in the current cohort yet.",
       "savedAutomatically": "更改会自动保存到你的账户。选择“感兴趣”视图中的“自定义”算法即可使用。",
-      "reset": "重置"
+      "reset": "重置",
+      "priorityKeywordsTitle": "优先关键词",
+      "priorityKeywordsHelp": "标题包含这些词的文章将置顶显示在“有趣”列表最上方。无论选择哪种排序方法都生效。",
+      "priorityKeywordsPlaceholder": "添加关键词…",
+      "priorityKeywordsAdd": "添加",
+      "priorityKeywordsRemove": "删除关键词 {{keyword}}",
+      "priorityKeywordsFinePrint": "匹配标题中的完整单词，不区分大小写。最多 {{max}} 个关键词。自动保存到您的账户。"
     }
   },
   "login": {

@@ -118,7 +118,8 @@
     "rankingAlgorithm": "Algorithme",
     "rankingAlgorithmRow": "Algorithme de classement",
     "rankingAlgorithmLabel": "Algorithme de classement « Intéressant »",
-    "rankingAlgorithmHint": "Choisir l'algorithme de classement « Intéressant »"
+    "rankingAlgorithmHint": "Choisir l'algorithme de classement « Intéressant »",
+    "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}"
   },
   "articleRow": {
     "markRead": "Marquer lu",
@@ -571,7 +572,13 @@
       "coverage": "{{measured}} of {{candidates}} candidates measured",
       "coverageNone": "No measured evidence in the current cohort yet.",
       "savedAutomatically": "Les modifications sont enregistrées automatiquement dans votre compte. Sélectionnez Personnalisé dans la vue Intéressant pour les utiliser.",
-      "reset": "Réinitialiser"
+      "reset": "Réinitialiser",
+      "priorityKeywordsTitle": "Priority keywords",
+      "priorityKeywordsHelp": "Articles whose title contains one of these words move to the top of the Interesting list. Applies regardless of the selected ranking method.",
+      "priorityKeywordsPlaceholder": "Add keyword…",
+      "priorityKeywordsAdd": "Add",
+      "priorityKeywordsRemove": "Remove keyword {{keyword}}",
+      "priorityKeywordsFinePrint": "Matches whole words in the title, case-insensitive. Up to {{max}} keywords. Saves automatically to your account."
     }
   },
   "login": {

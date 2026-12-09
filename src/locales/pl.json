@@ -122,7 +122,8 @@
     "rankingAlgorithm": "Algorytm",
     "rankingAlgorithmRow": "Algorytm sortowania",
     "rankingAlgorithmLabel": "Algorytm sortowania widoku „Interesujące”",
-    "rankingAlgorithmHint": "Wybierz algorytm sortowania widoku „Interesujące”"
+    "rankingAlgorithmHint": "Wybierz algorytm sortowania widoku „Interesujące”",
+    "pinnedByKeyword": "Przypięto: pasuje do Twojego słowa kluczowego {{keyword}}"
   },
   "articleRow": {
     "markRead": "Oznacz jako przeczytane",
@@ -583,7 +584,13 @@
       "coverage": "{{measured}} of {{candidates}} candidates measured",
       "coverageNone": "No measured evidence in the current cohort yet.",
       "savedAutomatically": "Zmiany są automatycznie zapisywane na koncie. Wybierz Niestandardowy w widoku Interesujące, aby ich użyć.",
-      "reset": "Resetuj"
+      "reset": "Resetuj",
+      "priorityKeywordsTitle": "Słowa kluczowe z priorytetem",
+      "priorityKeywordsHelp": "Artykuły, których tytuł zawiera jedno z tych słów, trafiają na szczyt listy Ciekawe. Działa niezależnie od wybranej metody rankingu.",
+      "priorityKeywordsPlaceholder": "Dodaj słowo kluczowe…",
+      "priorityKeywordsAdd": "Dodaj",
+      "priorityKeywordsRemove": "Usuń słowo kluczowe {{keyword}}",
+      "priorityKeywordsFinePrint": "Dopasowuje całe słowa w tytule, bez rozróżniania wielkości liter. Maksymalnie {{max}} słów kluczowych. Zapisuje się automatycznie na Twoim koncie."
     }
   },
   "login": {

@@ -191,3 +191,40 @@ describe('ArticleList — Interesting algorithm choice', () => {
     expect(screen.queryByRole('combobox', { name: 'articleList.rankingAlgorithmLabel' })).toBeNull();
   });
 });
+
+describe('ArticleList — priority keywords', () => {
+  const titles = () => [...document.querySelectorAll('.article-card__title, .article-title')].map((node) => node.textContent);
+
+  it('pins keyword matches above the ranked order and badges them in the Interesting view', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    useUiStore.setState({ interestingPriorityKeywords: ['garden'] });
+    // Whatever the method ranked: the keyword match jumps ahead of it.
+    ranker.mockReturnValueOnce([article('1', 'Rust compiler'), article('2', 'Garden tips', 'feed/b')]);
+    show('interesting', 'desktop');
+    expect(titles()).toEqual(['Garden tips', 'Rust compiler']);
+    const pinned = document.querySelector('.article-card__pin');
+    expect(pinned?.textContent).toBe('garden');
+    // Only the matching card carries the badge.
+    expect(document.querySelectorAll('.article-card__pin')).toHaveLength(1);
+  });
+
+  it('leaves every other view untouched, badge included', () => {
+    useUiStore.setState({ interestingPriorityKeywords: ['garden', 'rust'] });
+    show('all', 'desktop');
+    expect(titles()).toEqual(['Rust compiler', 'Garden tips']);
+    expect(document.querySelectorAll('.article-card__pin')).toHaveLength(0);
+  });
+
+  it('re-ranks when the keyword list changes, without touching the ranker inputs', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    useUiStore.setState({ interestingPriorityKeywords: [] });
+    ranker.mockReturnValueOnce([article('2', 'Garden tips', 'feed/b'), article('1', 'Rust compiler')]);
+    show('interesting', 'desktop');
+    expect(titles()).toEqual(['Garden tips', 'Rust compiler']);
+    act(() => { useUiStore.setState({ interestingPriorityKeywords: ['rust'] }); });
+    expect(titles()).toEqual(['Rust compiler', 'Garden tips']);
+    expect(document.querySelector('.article-card__pin')?.textContent).toBe('rust');
+    // The reorder happens after ranking: the ranker itself is not re-consulted.
+    expect(ranker).toHaveBeenCalledTimes(1);
+  });
+});

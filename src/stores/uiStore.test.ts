@@ -153,6 +153,22 @@ describe('uiStore', () => {
     expect(UI_SYNC_KEYS).toContain('rowActions');
   });
 
+  it('setInterestingPriorityKeywords normalizes, dedupes and persists', () => {
+    useUiStore.getState().setInterestingPriorityKeywords(['  Rust  ', 'rust', 'homelab', 'x', 42 as never]);
+    const s = useUiStore.getState();
+    expect(s.interestingPriorityKeywords).toEqual(['rust', 'homelab']);
+    expect(JSON.parse(localStorage.getItem('frirss_interestingPriorityKeywords')!)).toEqual(['rust', 'homelab']);
+  });
+
+  it('interestingPriorityKeywords is synced across devices (present in UI_SYNC_KEYS)', () => {
+    expect(UI_SYNC_KEYS).toContain('interestingPriorityKeywords');
+  });
+
+  it('applyServerPrefs normalizes priority keywords synced from another device', () => {
+    useUiStore.getState().applyServerPrefs({ interestingPriorityKeywords: ['', 'wireguard', 'wireguard', 'a', true as never] });
+    expect(useUiStore.getState().interestingPriorityKeywords).toEqual(['wireguard']);
+  });
+
   // A device still on an older version syncs a `rowActions` object missing
   // keys added since — completing it here (as for `offlineImagePreset`
   // above) is what keeps an icon from vanishing in silence.
