@@ -23,6 +23,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { rankInterestingArticles, type SavedArticleSignal } from '../../lib/intelligenceRanking';
 import { INTERESTING_ALGORITHM_STORAGE_KEY } from '../../hooks/useInterestingAlgorithm';
 import { INTELLIGENCE_FEEDBACK_CHANGED } from '../../hooks/useIntelligenceFeedback';
+import { INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import { getArticleFeedback, type ArticleFeedback } from '../../api/intelligence';
 
 const article = (id: string, title: string, sourceId = 'feed/a'): Article => ({
@@ -226,5 +227,63 @@ describe('ArticleList — priority keywords', () => {
     expect(document.querySelector('.article-card__pin')?.textContent).toBe('rust');
     // The reorder happens after ranking: the ranker itself is not re-consulted.
     expect(ranker).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ArticleList — per-feed cap on the Interesting ranking pool', () => {
+  const titles = () => [...document.querySelectorAll('.article-card__title, .article-title')].map((node) => node.textContent);
+
+  it('ranks the capped pool and appends the surplus without dropping anything', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    const flood = Array.from({ length: INTERESTING_POOL_FEED_CAP + 5 }, (_, i) => article(`f${i}`, `Flood ${i}`, 'feed/a'));
+    const beta = article('b1', 'Beta match', 'feed/b');
+    useUiStore.setState({ layoutMode: 'desktop' });
+    useFeedStore.setState({
+      filter: 'interesting',
+      loading: false,
+      articles: [...flood, beta],
+      subscriptions: feeds,
+      savedArticleSignals: [],
+      selectedFeed: null,
+      searchQuery: '',
+    });
+    // Deterministic ranker: it reverses whatever pool it receives.
+    ranker.mockImplementationOnce((pool) => [...pool].reverse());
+    render(<ArticleList />);
+
+    // The ranker saw only the capped pool: the newest 10 of feed/a + the beta article.
+    const poolArg = ranker.mock.calls.at(-1)![0] as Article[];
+    expect(poolArg.map((a) => a.id)).toEqual(
+      [...Array.from({ length: INTERESTING_POOL_FEED_CAP }, (_, i) => `f${i}`), 'b1'],
+    );
+    const all = titles();
+    // Nothing disappears: ranked pool first, surplus after, in load order.
+    expect(all).toHaveLength(INTERESTING_POOL_FEED_CAP + 6);
+    // Reversed pool head: beta first, then Flood 9…Flood 0.
+    expect(all[0]).toBe('Beta match');
+    expect(all[1]).toBe('Flood 9');
+    expect(all[INTERESTING_POOL_FEED_CAP]).toBe('Flood 0');
+    // The five capped-out articles trail the ranked pool.
+    expect(all.slice(INTERESTING_POOL_FEED_CAP + 1)).toEqual(
+      Array.from({ length: 5 }, (_, i) => `Flood ${INTERESTING_POOL_FEED_CAP + i}`),
+    );
+  });
+
+  it('does not cap other views', () => {
+    const flood = Array.from({ length: INTERESTING_POOL_FEED_CAP + 5 }, (_, i) => article(`f${i}`, `Flood ${i}`, 'feed/a'));
+    useUiStore.setState({ layoutMode: 'desktop' });
+    useFeedStore.setState({
+      filter: 'all',
+      loading: false,
+      articles: flood,
+      subscriptions: feeds,
+      savedArticleSignals: [],
+      selectedFeed: null,
+      searchQuery: '',
+    });
+    render(<ArticleList />);
+    expect(titles()).toEqual(Array.from({ length: INTERESTING_POOL_FEED_CAP + 5 }, (_, i) => `Flood ${i}`));
+    // The ranker is never consulted outside Interesting.
+    expect(ranker).not.toHaveBeenCalled();
   });
 });

@@ -32,6 +32,17 @@ la release publiée.
   poids personnalisés ; l'édition ne relance pas le classement, elle ne fait
   que réordonner.
 
+- **La vue Intéressant voit plus loin que la dernière heure.** Le diagnostic du
+  9 décembre : les 50 non lus les plus récents — tout ce qu'une page chargeait —
+  dataient tous de moins de 2 h, et un flux bavard remplissait 63 des 100
+  premiers ; le haut de la liste était « ce qui vient d'être publié », pas « ce
+  qui vous intéresse ». Deux correctifs : la vue suit la chaîne de continuation
+  jusqu'à 300 non lus (par lots de 50, peints au fil de l'eau, le classement se
+  recalcule à chaque lot) ; et le pool classé plafonne à 10 articles les plus
+  récents par flux — le surplus d'un flux bavard reste affiché, après le pool
+  classé, dans l'ordre de chargement. Le plafond décide de ce qui est classé,
+  pas de ce qui est montré : rien ne disparaît de la vue.
+
 ## Corrections et améliorations
 
 - **Le curseur « Publisher consensus » de la méthode Custom agit vraiment.**

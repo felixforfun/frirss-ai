@@ -2731,3 +2731,84 @@ describe('feedStore.addFeed — distinguer le doublon d’un échec réel', () =
     expect(api.getSubscriptionList).not.toHaveBeenCalled();
   });
 });
+
+describe('feedStore — Interesting preload (deep candidate pool)', () => {
+  const feedA = { id: 'feed/A', title: 'A' } as unknown as Subscription;
+  const item = (n: number) => ({
+    id: `tag:google.com,2005:reader/item/${String(n).padStart(16, '0')}`,
+    title: `Article ${n}`,
+    published: 1700000000 + n,
+    canonical: [{ href: `https://example.com/${n}` }],
+    origin: { streamId: 'feed/A', title: 'A' },
+    categories: [],
+  });
+  // Chaque page : 50 articles, continuation artificielle « c<n+1> ».
+  const streamContents = vi.mocked(api.getStreamContents);
+
+  beforeEach(() => {
+    useFeedStore.setState({
+      subscriptions: [feedA],
+      selectedFeed: null,
+      filter: 'interesting',
+      searchQuery: '',
+      articles: [],
+      continuation: null,
+      loading: false,
+      revalidating: false,
+      loadingMore: false,
+    });
+  });
+
+  it('follows the continuation chain up to the preload target, painting each page', async () => {
+    // La sonde SWR (cacheOnly) ne compte pas : c'est l'aller-retour vivant
+    // qui pilote la chaîne de continuation.
+    let calls = 0;
+    streamContents.mockImplementation(async (_stream, _count, continuation, _exclude, opts) => {
+      if (opts?.cacheOnly) return { items: [], continuation: null };
+      calls += 1;
+      const n = continuation == null ? 1 : Number(String(continuation).slice(1));
+      if (n > 6) return { items: [], continuation: null };
+      return {
+        items: Array.from({ length: 50 }, (_, i) => item(n * 50 + i)),
+        continuation: `c${n + 1}`,
+      };
+    });
+    await useFeedStore.getState().loadArticles();
+    // 300 articles = 6 pages : la cible est atteinte, pas de 7ᵉ requête.
+    expect(calls).toBe(6);
+    expect(useFeedStore.getState().articles).toHaveLength(300);
+    expect(useFeedStore.getState().continuation).toBe('c7');
+    expect(useFeedStore.getState().revalidating).toBe(false);
+    expect(useFeedStore.getState().loading).toBe(false);
+  });
+
+  it('stops early when the unread stream is exhausted before the target', async () => {
+    streamContents.mockImplementation(async (_stream, _count, continuation, _exclude, opts) => {
+      if (opts?.cacheOnly) return { items: [], continuation: null };
+      const n = continuation == null ? 1 : Number(String(continuation).slice(1));
+      if (n > 3) return { items: [], continuation: null };
+      return {
+        items: Array.from({ length: 50 }, (_, i) => item(n * 50 + i)),
+        continuation: n < 3 ? `c${n + 1}` : null,
+      };
+    });
+    await useFeedStore.getState().loadArticles();
+    expect(useFeedStore.getState().articles).toHaveLength(150);
+    expect(useFeedStore.getState().continuation).toBeNull();
+    expect(useFeedStore.getState().revalidating).toBe(false);
+  });
+
+  it('leaves the other views at one page, as before', async () => {
+    useFeedStore.setState({ filter: 'all' });
+    streamContents.mockImplementation(async (_stream, _count, continuation, _exclude, opts) => {
+      if (opts?.cacheOnly) return { items: [], continuation: null };
+      const n = continuation == null ? 1 : Number(String(continuation).slice(1));
+      return { items: [item(n)], continuation: `c${n + 1}` };
+    });
+    await useFeedStore.getState().loadArticles();
+    const liveCalls = streamContents.mock.calls.filter((call) => !(call[4] as { cacheOnly?: boolean })?.cacheOnly).length;
+    expect(liveCalls).toBe(1);
+    expect(useFeedStore.getState().articles).toHaveLength(1);
+    expect(useFeedStore.getState().revalidating).toBe(false);
+  });
+});
