@@ -44,6 +44,8 @@ import { prefersReducedMotion } from '../../lib/reducedMotion';
 import { staggerIndexes, rememberStagger } from '../../lib/rowStagger';
 import type { Article, Filter } from '../../types';
 import { useIntelligenceFeedback } from '../../hooks/useIntelligenceFeedback';
+import { applyPriorityKeywords, matchPriorityKeyword } from '../../lib/priorityKeywords';
+import { capPerFeed, INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
@@ -108,6 +110,7 @@ export default function ArticleList() {
   const intelligenceFeedback = useIntelligenceFeedback();
   const [interestingAlgorithm, setInterestingAlgorithm] = useInterestingAlgorithm();
   const interestingRankingWeights = useUiStore((s) => s.interestingRankingWeights);
+  const priorityKeywords = useUiStore((s) => s.interestingPriorityKeywords);
   const [externalEvidence, setExternalEvidence] = useState<TimedEvidenceByUrl>({});
   const [articleCoverage, setArticleCoverage] = useState<Record<string, CoverageEntry>>({});
   const [semanticScores, setSemanticScores] = useState<SemanticScoresByUrl>({});
@@ -217,6 +220,7 @@ export default function ArticleList() {
       rowActions={rowActions}
       searchTerms={searchTerms}
       active={selectedArticle?.id === article.id}
+      pinnedKeyword={isInterestingView ? pinnedKeywordById.get(article.id) : undefined}
       onSelect={() => openArticle(article)}
       onToggleStar={(e) => { e.stopPropagation(); toggleStar(article); }}
       onToggleRead={(e) => { e.stopPropagation(); toggleRead(article); }}
@@ -888,6 +892,22 @@ export default function ArticleList() {
   // store objects so read/star state stays current without rerunning the model.
   // Only the Interesting view is ranked; other views skip the work entirely.
   const isInterestingView = filter === 'interesting';
+  // Plafond par flux pour le pool classé (voir `interestingPool.ts`) : un
+  // flux bavard (agrégateur, bookmarks populaires) peut remplir la fenêtre
+  // chargée à lui seul, et le haut de la liste devient « ce que CE flux a
+  // publié », pas « ce qui vous intéresse ». Le plafond retient les plus
+  // récents par flux pour le classement ; le surplus reste affiché après le
+  // pool classé (voir `rankedArticles`).
+  const interestingPool = useMemo(
+    () => (isInterestingView
+      ? capPerFeed(articles, INTERESTING_POOL_FEED_CAP)
+      : { pool: articles, rest: [] as Article[] }),
+    [articles, isInterestingView],
+  );
+  // Pool du rendu courant, lisible par le memo du classement sans en être
+  // une dépendance (voir `rankedArticleKeys`).
+  const rankingPoolRef = useRef(interestingPool);
+  rankingPoolRef.current = interestingPool;
   const interestingRankingKey = useMemo(
     () => (isInterestingView ? articles.map((article) => [
       article.id,
@@ -911,8 +931,8 @@ export default function ArticleList() {
   // Cohort identity is URL-based: a background content refresh must not
   // trigger provider requests, only a genuinely different candidate set.
   const interestingCohortKey = useMemo(
-    () => (isInterestingView ? evidenceCohortKey(articles.slice(0, ACQUISITION_CAP)) : ''),
-    [articles, isInterestingView],
+    () => (isInterestingView ? evidenceCohortKey(interestingPool.pool.slice(0, ACQUISITION_CAP)) : ''),
+    [interestingPool, isInterestingView],
   );
   const acquisition = useMemo(
     () => (isInterestingView && externalSignalSources.length ? acquisitionKey(interestingAlgorithm, interestingCohortKey, externalSignalSources) : ''),
@@ -932,9 +952,12 @@ export default function ArticleList() {
   });
   const publishedByUrlRef = useRef(new Map<string, number>());
   useEffect(() => {
-    latestArticlesRef.current = articles;
+    // Le pool plafonné (et non la liste brute) porte les cohortes de
+    // preuves : les articles excédentaires d'un flux bavard ne sont pas
+    // classés, les demander aux fournisseurs de signaux ne sert à rien.
+    latestArticlesRef.current = isInterestingView ? interestingPool.pool : articles;
     publishedByUrlRef.current = new Map(articles.map((article) => [article.url, article.publishedMissing ? article.published : article.published]));
-  }, [articles]);
+  }, [articles, interestingPool, isInterestingView]);
   // Publisher identity for the consensus source: the same normalization
   // Intelligence Next uses (site-URL host, feeds of one host count once).
   const publisherByFeedRef = useRef(new Map<string, string>());
@@ -1144,18 +1167,48 @@ export default function ArticleList() {
     (article: Article) => `${article.id}\\u001f${article.url}\\u001f${article.title}`,
     [],
   );
+  // La clé (`interestingRankingKey`) est le signal d'invalidation, pas une
+  // valeur lue : le rule ne peut pas le voir quand le pool passe par une
+  // ref. Suppression voulue.
   const rankedArticleKeys = useMemo(
     () => (isInterestingView
-      ? rankInterestingArticles(articles, intelligenceFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
+      ? rankInterestingArticles(rankingPoolRef.current.pool, intelligenceFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
         .map(rankingIdentity)
       : NO_RANKED_KEYS),
+    // `rankingPoolRef` lit le pool du rendu courant sans en être une
+    // dépendance : le classement ne se relance que si le CONTENU utile de la
+    // liste change (`interestingRankingKey`), pas quand le store remplace
+    // les objets (lu/non lu, étoile) — le classement s'hydrate ensuite par
+    // clé depuis le store vivant. Le pool lui-même ne dépend que du contenu
+    // couvert par cette clé (ordre + sourceId).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [interestingRankingKey, intelligenceFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores, rankingIdentity, isInterestingView],
   );
   const rankedArticles = useMemo(() => {
     if (!isInterestingView) return articles;
-    const currentByKey = new Map(articles.map((article) => [rankingIdentity(article), article]));
-    return rankedArticleKeys.map((key) => currentByKey.get(key)).filter((article): article is Article => !!article);
-  }, [articles, rankedArticleKeys, rankingIdentity, isInterestingView]);
+    const currentByKey = new Map(interestingPool.pool.map((article) => [rankingIdentity(article), article]));
+    const ranked = rankedArticleKeys.map((key) => currentByKey.get(key)).filter((article): article is Article => !!article);
+    // Le surplus plafonné reste visible : après le pool classé, dans
+    // l'ordre de chargement (plus récents d'abord). Rien ne disparaît de la
+    // vue — le plafond décide de ce qui est classé, pas de ce qui est montré.
+    const combined = interestingPool.rest.length ? [...ranked, ...interestingPool.rest] : ranked;
+    // Priority keywords reorder after every method, evidence included — and
+    // after the expensive ranking: editing the keyword list reorders here
+    // without re-consulting the ranker. They are the reader's own curation,
+    // so they outrank everything — including the capped-out surplus.
+    return priorityKeywords.length ? applyPriorityKeywords(combined, priorityKeywords) : combined;
+  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords]);
+  // Keyword → article id, for the badge on pinned rows. Every matched article
+  // sits in the pinned group by construction, so the map only needs the ranked order.
+  const pinnedKeywordById = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!isInterestingView || priorityKeywords.length === 0) return map;
+    for (const article of rankedArticles) {
+      const keyword = matchPriorityKeyword(article.title, priorityKeywords);
+      if (keyword) map.set(article.id, keyword);
+    }
+    return map;
+  }, [rankedArticles, priorityKeywords, isInterestingView]);
   const groups = groupByDate(filter === 'interesting' ? rankedArticles : articles);
 
   // Une liste vide ne veut dire « il n'y a plus rien » que si le flux est
@@ -1726,6 +1779,7 @@ export default function ArticleList() {
                       staggerIndex={staggerById.get(article.id)}
                       active={selectedArticle?.id === article.id}
                       searchTerms={searchTerms}
+                      pinnedKeyword={isInterestingView ? pinnedKeywordById.get(article.id) : undefined}
                       onSelect={() => openArticle(article)}
                       onToggleStar={(e) => {
                         e.stopPropagation();
@@ -2137,6 +2191,8 @@ interface ArticleRowProps {
   active: boolean;
   /** Les termes de la recherche en cours, à marquer dans le titre et le résumé. */
   searchTerms?: readonly string[];
+  /** Mot-clé prioritaire (préférences) qui a épinglé cet article en tête de la vue Intéressant. */
+  pinnedKeyword?: string;
   onSelect: () => void;
   onToggleStar: (e: ReactMouseEvent) => void;
   onToggleRead: (e: ReactMouseEvent) => void;
@@ -2153,7 +2209,7 @@ interface ArticleRowProps {
  * tenaient qu'à travers la carte de la vue grille. `ArticleList` reste
  * l'unique consommateur applicatif.
  */
-export function ArticleRow({ article, viewMode, showSource, rowActions, showVoting = true, wrapTitles, favicon, staggerIndex, active, searchTerms, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu }: ArticleRowProps) {
+export function ArticleRow({ article, viewMode, showSource, rowActions, showVoting = true, wrapTitles, favicon, staggerIndex, active, searchTerms, pinnedKeyword, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu }: ArticleRowProps) {
   const { t } = useTranslation();
   const gestures = useArticleMenuGestures(onOpenMenu, onOpenSource);
   const isReadLater = article.labels?.includes(READ_LATER_LABEL);
@@ -2229,6 +2285,16 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
         >
           <Highlighted text={article.title} terms={searchTerms} />
         </span>
+        {pinnedKeyword && (
+          <span
+            className="article-card__pin"
+            aria-label={t('articleList.pinnedByKeyword', 'Pinned: matches your priority keyword {{keyword}}', { keyword: pinnedKeyword })}
+            title={t('articleList.pinnedByKeyword', 'Pinned: matches your priority keyword {{keyword}}', { keyword: pinnedKeyword })}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8l-4.5 4.5h3V20h3v-7.5h3z" /><path d="M5 4h14v2H5z" /></svg>
+            {pinnedKeyword}
+          </span>
+        )}
         <span className="text-[10px] flex-shrink-0" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
           {timeAgo(article.published, t)}
         </span>
@@ -2303,6 +2369,16 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
           <span className="text-[10px]" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
             {timeAgo(article.published, t)}
           </span>
+          {pinnedKeyword && (
+            <span
+              className="article-card__pin"
+              aria-label={t('articleList.pinnedByKeyword', 'Pinned: matches your priority keyword {{keyword}}', { keyword: pinnedKeyword })}
+              title={t('articleList.pinnedByKeyword', 'Pinned: matches your priority keyword {{keyword}}', { keyword: pinnedKeyword })}
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8l-4.5 4.5h3V20h3v-7.5h3z" /><path d="M5 4h14v2H5z" /></svg>
+              {pinnedKeyword}
+            </span>
+          )}
         </div>
 
         <h3

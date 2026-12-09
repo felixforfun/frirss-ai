@@ -1,0 +1,38 @@
+pool: 3000 articles, starred: 5
+refs: 562 votes | eval votes: 14
+eval labels: 59 (59 positive)
+vectors: 3562 jobs, 0 to embed
+semantic refs: 382 pos / 180 neg
+semantic scores: 2946
+saved context: 5
+current              P@30 0.0%  nDCG 0.000  meanPosRank 31.0%  (880245 ms)
+weighted-idf         P@30 0.0%  nDCG 0.000  meanPosRank 33.0%  (5754 ms)
+synonyms             P@30 0.0%  nDCG 0.000  meanPosRank 33.1%  (6011 ms)
+topics               P@30 0.0%  nDCG 0.000  meanPosRank 37.3%  (9157 ms)
+combined             P@30 0.0%  nDCG 0.000  meanPosRank 33.7%  (20580 ms)
+microsoft-news       P@30 13.3%  nDCG 0.091  meanPosRank 23.6%  (99686 ms)
+personal-news        P@30 3.3%  nDCG 0.012  meanPosRank 25.6%  (46689 ms)
+intelligence-next    P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (2614 ms)
+gdelt                P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (1219 ms)
+gdelt-github         P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (1199 ms)
+gdelt-hn             P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (1194 ms)
+hn-lob               P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (1221 ms)
+all-four             P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (1187 ms)
+custom               P@30 16.7%  nDCG 0.434  meanPosRank 25.9%  (1186 ms)
+soft-balanced-margin P@30 0.0%  nDCG 0.000  meanPosRank 28.5%  (1181 ms)
+
+Delta vs current (95% bootstrap CI over positive labels):
+weighted-idf         dP@30 [0.0, 0.0]%  dMRR [-0.0004, 0.0012]  win 0%
+synonyms             dP@30 [0.0, 0.0]%  dMRR [-0.0006, 0.0008]  win 0%
+topics               dP@30 [0.0, 0.0]%  dMRR [-0.0030, -0.0003]  win 0%
+combined             dP@30 [0.0, 0.0]%  dMRR [-0.0009, 0.0006]  win 0%
+microsoft-news       dP@30 [1.7, 13.6]%  dMRR [0.0025, 0.0615]  win 985%
+personal-news        dP@30 [0.0, 5.1]%  dMRR [-0.0010, 0.0037]  win 634%
+intelligence-next    dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+gdelt                dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+gdelt-github         dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+gdelt-hn             dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+hn-lob               dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+all-four             dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+custom               dP@30 [1.7, 15.3]%  dMRR [0.0071, 0.0820]  win 995%
+soft-balanced-margin dP@30 [0.0, 0.0]%  dMRR [-0.0021, 0.0014]  win 0%

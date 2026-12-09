@@ -118,7 +118,8 @@
     "rankingAlgorithm": "Algorithm",
     "rankingAlgorithmRow": "Ranking algorithm",
     "rankingAlgorithmLabel": "Interesting ranking algorithm",
-    "rankingAlgorithmHint": "Choose the Interesting ranking algorithm"
+    "rankingAlgorithmHint": "Choose the Interesting ranking algorithm",
+    "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}"
   },
   "articleRow": {
     "markRead": "Mark as read",
@@ -551,7 +552,13 @@
       "coverage": "{{measured}} of {{candidates}} candidates measured",
       "coverageNone": "No measured evidence in the current cohort yet.",
       "savedAutomatically": "Changes save automatically to your account. Select Custom in the Interesting view to use them.",
-      "reset": "Reset"
+      "reset": "Reset",
+      "priorityKeywordsTitle": "Priority keywords",
+      "priorityKeywordsHelp": "Articles whose title contains one of these words move to the top of the Interesting list. Applies regardless of the selected ranking method.",
+      "priorityKeywordsPlaceholder": "Add keyword…",
+      "priorityKeywordsAdd": "Add",
+      "priorityKeywordsRemove": "Remove keyword {{keyword}}",
+      "priorityKeywordsFinePrint": "Matches whole words in the title, case-insensitive. Up to {{max}} keywords. Saves automatically to your account."
     },
     "fontFamilies": {
       "sidebar": "Sidebar font family",

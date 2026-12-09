@@ -118,7 +118,8 @@
     "rankingAlgorithm": "Algoritme",
     "rankingAlgorithmRow": "Rangschikkingsalgoritme",
     "rankingAlgorithmLabel": "Rangschikkingsalgoritme voor ‘Interessant’",
-    "rankingAlgorithmHint": "Kies het rangschikkingsalgoritme voor ‘Interessant’"
+    "rankingAlgorithmHint": "Kies het rangschikkingsalgoritme voor ‘Interessant’",
+    "pinnedByKeyword": "Vastgezet: matcht je trefwoord {{keyword}}"
   },
   "articleRow": {
     "markRead": "Als gelezen markeren",
@@ -571,7 +572,13 @@
       "coverage": "{{measured}} of {{candidates}} candidates measured",
       "coverageNone": "No measured evidence in the current cohort yet.",
       "savedAutomatically": "Wijzigingen worden automatisch opgeslagen in je account. Selecteer Aangepast in de weergave Interessant om ze te gebruiken.",
-      "reset": "Herstellen"
+      "reset": "Herstellen",
+      "priorityKeywordsTitle": "Prioritaire trefwoorden",
+      "priorityKeywordsHelp": "Artikelen waarvan de titel een van deze woorden bevat, komen bovenaan de lijst Interessant te staan. Geldt ongeacht de gekozen sorteermethode.",
+      "priorityKeywordsPlaceholder": "Trefwoord toevoegen…",
+      "priorityKeywordsAdd": "Toevoegen",
+      "priorityKeywordsRemove": "Trefwoord {{keyword}} verwijderen",
+      "priorityKeywordsFinePrint": "Matcht hele woorden in de titel, zonder onderscheid in hoofdletters. Maximaal {{max}} trefwoorden. Wordt automatisch in je account opgeslagen."
     }
   },
   "login": {

@@ -4,6 +4,7 @@ import { normalizeRowActions, type RowActionKind, type RowActionSettings } from 
 import { normalizeUnreadScope, switchUnreadScope, unreadOnlyFor, type UnreadScope } from '../lib/unreadScope';
 import { DEFAULT_ARCHIVE_DOMAINS, normalizeArchiveDomains } from '../lib/archiveDomains';
 import { DEFAULT_CUSTOM_INTERESTING_WEIGHTS, normalizeCustomInterestingWeights, type CustomInterestingWeights } from '../lib/intelligenceRanking';
+import { normalizePriorityKeywords } from '../lib/priorityKeywords';
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -262,6 +263,9 @@ export interface UiState {
   /** Account-synced custom weights for the Interesting ranking experiment. */
   interestingRankingWeights: CustomInterestingWeights;
   setInterestingRankingWeights: (weights: CustomInterestingWeights) => void;
+  /** Account-synced priority keywords that pin matching articles in the Interesting view. */
+  interestingPriorityKeywords: string[];
+  setInterestingPriorityKeywords: (keywords: string[]) => void;
   shortcuts: Shortcuts;
   setShortcut: (action: string, key: string) => void;
   resetShortcuts: () => void;
@@ -678,6 +682,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
     localStorage.setItem('frirss_interestingRankingWeights', JSON.stringify(next));
     set({ interestingRankingWeights: next });
   },
+  interestingPriorityKeywords: normalizePriorityKeywords(loadJson<unknown>('frirss_interestingPriorityKeywords', [])),
+  setInterestingPriorityKeywords: (keywords) => {
+    const next = normalizePriorityKeywords(keywords);
+    localStorage.setItem('frirss_interestingPriorityKeywords', JSON.stringify(next));
+    set({ interestingPriorityKeywords: next });
+  },
   setArchiveDomains: (domains) => {
     const next = normalizeArchiveDomains(domains);
     localStorage.setItem('frirss_archiveDomains', JSON.stringify(next));
@@ -784,6 +794,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
       'showFavicons', 'topbarVisible', 'categoryOrder', 'feedOrder',
       'labelOrder', 'labelSortAlpha', 'showLabelCounts', 'showDateSeparators', 'gridDateSeparators',
       'showSourceInFeed', 'showSourceInAll', 'feedSettings', 'shortcuts', 'interestingRankingWeights',
+      'interestingPriorityKeywords',
       'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
       'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons', 'offlineImagePreset', 'inlineVideos', 'refreshHintDismissed',
       'rowActions', 'archiveDomains',
@@ -795,6 +806,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
         const value = k === 'offlineImagePreset' ? normalizeImagePreset(prefs[k])
           : k === 'archiveDomains' ? normalizeArchiveDomains(prefs[k])
           : k === 'rowActions' ? normalizeRowActions(prefs[k])
+          : k === 'interestingPriorityKeywords' ? normalizePriorityKeywords(prefs[k])
           : k === 'unreadOnlyScope' ? normalizeUnreadScope(prefs[k])
           : k === 'unreadOnlyAll' ? prefs[k] === true
           : k === 'showNewArticlesPill' ? prefs[k] !== false
@@ -843,6 +855,7 @@ export const UI_SYNC_KEYS = [
   'labelsCollapsed', 'savedCollapsed', 'savedCategoryNames', 'collapsedLabelGroups', 'collapsedCategories', 'unreadOnlyByFeed', 'unreadOnlyScope', 'unreadOnlyAll', 'hideReadFeeds',
   'confirmMarkAllRead', 'markReadOnScroll', 'showNewArticlesPill', 'showListFavicons',
   'offlineImagePreset', 'inlineVideos', 'refreshHintDismissed', 'rowActions', 'archiveDomains', 'interestingRankingWeights',
+  'interestingPriorityKeywords',
 ];
 
 // Keys into preferences.shortcuts.* in the locale files

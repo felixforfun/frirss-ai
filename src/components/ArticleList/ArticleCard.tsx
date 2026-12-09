@@ -20,6 +20,8 @@ interface ArticleCardProps {
   active: boolean;
   /** Les termes de la recherche en cours, à marquer dans le titre et le résumé. */
   searchTerms?: readonly string[];
+  /** Mot-clé prioritaire (préférences) qui a épinglé cet article en tête de la vue Intéressant. */
+  pinnedKeyword?: string;
   onSelect: () => void;
   onToggleStar: (e: ReactMouseEvent) => void;
   onToggleRead: (e: ReactMouseEvent) => void;
@@ -30,7 +32,7 @@ interface ArticleCardProps {
 }
 
 export default function ArticleCard({
-  article, showSource, rowActions, active, searchTerms, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu,
+  article, showSource, rowActions, active, searchTerms, pinnedKeyword, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu,
 }: ArticleCardProps) {
   const { t } = useTranslation();
   const gestures = useArticleMenuGestures(onOpenMenu, onOpenSource);
@@ -83,6 +85,16 @@ export default function ArticleCard({
             >
               <span className="truncate max-w-[30em]">{article.source}</span>
             </PublisherSourceButton>
+          )}
+          {pinnedKeyword && (
+            <span
+              className="article-card__pin"
+              aria-label={t('articleList.pinnedByKeyword', 'Pinned: matches your priority keyword {{keyword}}', { keyword: pinnedKeyword })}
+              title={t('articleList.pinnedByKeyword', 'Pinned: matches your priority keyword {{keyword}}', { keyword: pinnedKeyword })}
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8l-4.5 4.5h3V20h3v-7.5h3z" /><path d="M5 4h14v2H5z" /></svg>
+              {pinnedKeyword}
+            </span>
           )}
           <span className="article-card__time">{timeAgo(article.published, t)}</span>
         </div>

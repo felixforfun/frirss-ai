@@ -53,6 +53,7 @@ import { planRowRestore } from '../lib/rollbackRow';
 import { writeFailureNotice } from '../lib/writeFailureNotice';
 import { isTechmemePermalinkUrl, canonicalTargetFor, canonicalPathKey, resolveCanonicalArticle } from '../lib/canonicalArticle';
 import { canLoadMore, shouldReportInvisibleProgress } from '../lib/listPagination';
+import { INTERESTING_PRELOAD_TARGET } from '../lib/interestingPool';
 import { createWarmRunner } from '../lib/warmSchedule';
 import { startActualize, getActualizeStatus, getInfrequentFeedCache, saveInfrequentFeedCache, type ActualizeJob } from '../api/backend';
 
@@ -1702,29 +1703,69 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
       const result = await fetchArticleStream(filter === 'interesting' ? 'unread' : filter, selectedFeed, PAGE_SIZE, null);
       if (!sameView()) return; // user switched away while loading
       if (!result) { set({ loading: false, revalidating: false }); return; }
-      const articles = result.items.map(normalizeArticle);
-      memSet(key, { articles, continuation: result.continuation });
-      listPut(key, articles, result.continuation).catch(() => {}); // persist for offline
-      warmExtracts(articles, viewIdentity(get())); // background: extract the whole page for offline
-      set((state) => {
-        const newErrors = { ...state.feedErrors };
-        if (selectedFeed) delete newErrors[selectedFeed.id];
-        // Reconcile the sidebar count: a specific feed that's fully loaded (no
-        // more pages) with every article read has 0 unread — trust that over a
-        // lagging server count that would otherwise show a phantom "1 unread".
-        let unreadCounts = state.unreadCounts;
-        if (selectedFeed && result.continuation == null) {
-          if (articles.every((a) => a.read)) {
-            setZeroFloor(selectedFeed.id, true); // hold it at 0 through the server-count lag
-            if ((unreadCounts[selectedFeed.id] || 0) !== 0) {
-              unreadCounts = { ...unreadCounts, [selectedFeed.id]: 0 };
+      // Vue « Intéressant » sans flux sélectionné : le pool classé est la
+      // fenêtre chargée du flux non lu. Une seule page n'y contenait presque
+      // que ce qui avait été publié depuis la dernière synchronisation — les
+      // articles plus anciens mais mieux appariés n'entraient jamais en
+      // course (diagnostic du 9 déc. 2026 : les 50 non lus les plus récents
+      // étaient tous vieux de moins de 2 h, et un seul flux remplissait 63
+      // des 100 plus récents). La vue suit donc la chaîne de continuation
+      // jusqu'à INTERESTING_PRELOAD_TARGET articles, en peignant chaque page
+      // dès son arrivée : le classement se recalcule à chaque lot.
+      // `revalidating` reste levé pendant la chaîne — `canLoadMore` y
+      // renonce, un défilement pendant le préchargement ne déclenche pas un
+      // chargement concurrent qui doublerait la même suite de pages.
+      const deepPool = filter === 'interesting' && !selectedFeed;
+      let accumulated = result.items.map(normalizeArticle);
+      let continuation = result.continuation;
+      const paintDeepPool = () => {
+        if (!sameView()) return false;
+        memSet(key, { articles: accumulated, continuation });
+        listPut(key, accumulated, continuation).catch(() => {}); // persist for offline
+        warmExtracts(accumulated, viewIdentity(get())); // background: extract the whole page for offline
+        set((state) => {
+          const newErrors = { ...state.feedErrors };
+          if (selectedFeed) delete newErrors[selectedFeed.id];
+          // Reconcile the sidebar count: a specific feed that's fully loaded (no
+          // more pages) with every article read has 0 unread — trust that over a
+          // lagging server count that would otherwise show a phantom "1 unread".
+          let unreadCounts = state.unreadCounts;
+          if (selectedFeed && continuation == null) {
+            if (accumulated.every((a) => a.read)) {
+              setZeroFloor(selectedFeed.id, true); // hold it at 0 through the server-count lag
+              if ((unreadCounts[selectedFeed.id] || 0) !== 0) {
+                unreadCounts = { ...unreadCounts, [selectedFeed.id]: 0 };
+              }
+            } else {
+              setZeroFloor(selectedFeed.id, false); // fully loaded but some unread → drop the floor
             }
-          } else {
-            setZeroFloor(selectedFeed.id, false); // fully loaded but some unread → drop the floor
+          }
+          // Un rafraîchissement silencieux peut avoir peint pendant la chaîne
+          // des articles plus récents que le préchargement ne les a vus :
+          // ils restent devant, la chaîne ne les connaît pas.
+          const known = new Set(accumulated.map((article) => article.id));
+          const extras = state.articles.filter((article) => !known.has(article.id));
+          const articles = extras.length ? [...extras, ...accumulated] : accumulated;
+          return { articles, continuation, loading: false, revalidating: deepPool && continuation != null, feedErrors: newErrors, unreadCounts };
+        });
+        return true;
+      };
+      if (!paintDeepPool()) return;
+      if (deepPool) {
+        while (continuation != null && accumulated.length < INTERESTING_PRELOAD_TARGET) {
+          try {
+            const page = await fetchArticleStream('unread', selectedFeed, PAGE_SIZE, continuation);
+            if (!sameView()) return; // user switched away mid-preload
+            if (!page) break;
+            accumulated = [...accumulated, ...page.items.map(normalizeArticle)];
+            continuation = page.continuation;
+            if (!paintDeepPool()) return;
+          } catch {
+            break; // page perdue : garder ce qui est déjà peint plutôt que tout jeter
           }
         }
-        return { articles, continuation: result.continuation, loading: false, revalidating: false, feedErrors: newErrors, unreadCounts };
-      });
+        if (sameView()) set({ revalidating: false });
+      }
     } catch (err) {
       if (!sameView()) return;
       // Offline fallback: serve the persisted list so reading still works.

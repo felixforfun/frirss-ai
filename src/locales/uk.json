@@ -122,7 +122,8 @@
     "rankingAlgorithm": "Алгоритм",
     "rankingAlgorithmRow": "Алгоритм сортування",
     "rankingAlgorithmLabel": "Алгоритм сортування для «Цікаве»",
-    "rankingAlgorithmHint": "Виберіть алгоритм сортування для «Цікаве»"
+    "rankingAlgorithmHint": "Виберіть алгоритм сортування для «Цікаве»",
+    "pinnedByKeyword": "Закріплено: збігається з вашим ключовим словом {{keyword}}"
   },
   "articleRow": {
     "markRead": "Позначити прочитаним",
@@ -583,7 +584,13 @@
       "coverage": "{{measured}} of {{candidates}} candidates measured",
       "coverageNone": "No measured evidence in the current cohort yet.",
       "savedAutomatically": "Зміни автоматично зберігаються у вашому обліковому записі. Виберіть «Власний» у поданні «Цікаве», щоб їх застосувати.",
-      "reset": "Скинути"
+      "reset": "Скинути",
+      "priorityKeywordsTitle": "Пріоритетні ключові слова",
+      "priorityKeywordsHelp": "Статті, чий заголовок містить одне з цих слів, піднімаються на початок списку Цікаве. Діє незалежно від обраного методу ранжування.",
+      "priorityKeywordsPlaceholder": "Додати ключове слово…",
+      "priorityKeywordsAdd": "Додати",
+      "priorityKeywordsRemove": "Видалити ключове слово {{keyword}}",
+      "priorityKeywordsFinePrint": "Збігається з цілими словами в заголовку, без урахування регістру. До {{max}} ключових слів. Автоматично зберігається у вашому обліковому записі."
     }
   },
   "login": {

@@ -118,7 +118,8 @@
     "rankingAlgorithm": "Algorithmus",
     "rankingAlgorithmRow": "Sortieralgorithmus",
     "rankingAlgorithmLabel": "Sortieralgorithmus für „Interessant“",
-    "rankingAlgorithmHint": "Sortieralgorithmus für „Interessant“ wählen"
+    "rankingAlgorithmHint": "Sortieralgorithmus für „Interessant“ wählen",
+    "pinnedByKeyword": "Angeheftet: enthält Ihr Schlüsselwort {{keyword}}"
   },
   "articleRow": {
     "markRead": "Als gelesen markieren",
@@ -571,7 +572,13 @@
       "coverage": "{{measured}} von {{candidates}} Kandidaten gemessen",
       "coverageNone": "Noch keine gemessene Evidenz im aktuellen Bestand.",
       "savedAutomatically": "Änderungen werden automatisch in Ihrem Konto gespeichert. Wählen Sie in der Ansicht „Interessant“ den Algorithmus „Benutzerdefiniert“, um sie zu verwenden.",
-      "reset": "Zurücksetzen"
+      "reset": "Zurücksetzen",
+      "priorityKeywordsTitle": "Eigene Schlüsselwörter",
+      "priorityKeywordsHelp": "Artikel, deren Titel eines dieser Wörter enthalten, erscheinen oben in der Liste „Interessant“. Gilt unabhängig von der gewählten Rangfolge-Methode.",
+      "priorityKeywordsPlaceholder": "Schlüsselwort hinzufügen…",
+      "priorityKeywordsAdd": "Hinzufügen",
+      "priorityKeywordsRemove": "Schlüsselwort {{keyword}} entfernen",
+      "priorityKeywordsFinePrint": "Erkennt ganze Wörter im Titel, ohne Groß-/Kleinschreibung. Bis zu {{max}} Schlüsselwörter. Wird automatisch in Ihrem Konto gespeichert."
     }
   },
   "login": {
