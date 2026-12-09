@@ -46,6 +46,7 @@ import type { Article, Filter } from '../../types';
 import { useIntelligenceFeedback } from '../../hooks/useIntelligenceFeedback';
 import { applyPriorityKeywords, matchPriorityKeyword } from '../../lib/priorityKeywords';
 import { capPerFeed, INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
+import { partitionByBoostedFeeds } from '../../lib/feedBoost';
 import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
@@ -111,6 +112,7 @@ export default function ArticleList() {
   const [interestingAlgorithm, setInterestingAlgorithm] = useInterestingAlgorithm();
   const interestingRankingWeights = useUiStore((s) => s.interestingRankingWeights);
   const priorityKeywords = useUiStore((s) => s.interestingPriorityKeywords);
+  const boostedFeeds = useUiStore((s) => s.boostedFeeds);
   const [externalEvidence, setExternalEvidence] = useState<TimedEvidenceByUrl>({});
   const [articleCoverage, setArticleCoverage] = useState<Record<string, CoverageEntry>>({});
   const [semanticScores, setSemanticScores] = useState<SemanticScoresByUrl>({});
@@ -1195,9 +1197,28 @@ export default function ArticleList() {
     // Priority keywords reorder after every method, evidence included — and
     // after the expensive ranking: editing the keyword list reorders here
     // without re-consulting the ranker. They are the reader's own curation,
-    // so they outrank everything — including the capped-out surplus.
-    return priorityKeywords.length ? applyPriorityKeywords(combined, priorityKeywords) : combined;
-  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords]);
+    // so they outrank everything — including the capped-out surplus and the
+    // feed boosts below.
+    let ordered = priorityKeywords.length ? applyPriorityKeywords(combined, priorityKeywords) : combined;
+    // Feed boosts (sidebar right-click) form the second curation group:
+    // boosted-feed articles move right below the keyword pins, everything
+    // keeping its internal ranked order. A keyword-matched article from a
+    // boosted feed stays in the keyword group. The pool's per-feed cap stays
+    // in force, so this stays a pure reorder — toggling a boost never
+    // re-consults the ranker.
+    if (boostedFeeds.length) {
+      const boostedSet = new Set(boostedFeeds);
+      const keywordIds = priorityKeywords.length
+        ? new Set(ordered.filter((article) => matchPriorityKeyword(article.title, priorityKeywords)).map((article) => article.id))
+        : null;
+      const groupable = keywordIds ? ordered.filter((article) => !keywordIds.has(article.id)) : ordered;
+      const { boosted, rest } = partitionByBoostedFeeds(groupable, boostedSet);
+      ordered = keywordIds
+        ? [...ordered.filter((article) => keywordIds.has(article.id)), ...boosted, ...rest]
+        : [...boosted, ...rest];
+    }
+    return ordered;
+  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds]);
   // Keyword → article id, for the badge on pinned rows. Every matched article
   // sits in the pinned group by construction, so the map only needs the ranked order.
   const pinnedKeywordById = useMemo(() => {

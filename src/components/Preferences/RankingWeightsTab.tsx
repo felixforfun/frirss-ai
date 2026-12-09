@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useUiStore } from '../../stores/uiStore';
 import { useDiscoveryCoverageStore } from '../../stores/discoveryCoverageStore';
+import { useFeedStore } from '../../stores/feedStore';
 import { MAX_PRIORITY_KEYWORDS } from '../../lib/priorityKeywords';
 import {
   DEFAULT_CUSTOM_INTERESTING_WEIGHTS, EXTERNAL_SOURCE_ORDER, REGISTERED_EXTERNAL_SOURCES,
@@ -26,6 +27,9 @@ export default function RankingWeightsTab() {
   const priorityKeywords = useUiStore((s) => s.interestingPriorityKeywords);
   const setPriorityKeywords = useUiStore((s) => s.setInterestingPriorityKeywords);
   const [keywordDraft, setKeywordDraft] = useState('');
+  const boostedFeeds = useUiStore((s) => s.boostedFeeds);
+  const setBoostedFeeds = useUiStore((s) => s.setBoostedFeeds);
+  const subscriptions = useFeedStore((s) => s.subscriptions);
   const coverage = useDiscoveryCoverageStore(useShallow((s) => ({ measured: s.measured, candidates: s.candidates })));
   const fieldClass = 'w-20 rounded-lg px-2 py-1.5 text-sm text-right outline-none';
   const fieldStyle = { background: 'var(--panel-header-bg)', color: 'var(--list-title)', border: '1px solid var(--panel-border)' };
@@ -213,6 +217,41 @@ export default function RankingWeightsTab() {
         <p className="text-xs leading-relaxed" style={{ color: 'var(--list-summary)' }}>
           {t('preferences.rankingWeights.priorityKeywordsFinePrint', 'Matches whole words in the title, case-insensitive. Up to {{max}} keywords. Saves automatically to your account.', { max: MAX_PRIORITY_KEYWORDS })}
         </p>
+      </section>
+
+      {/* Boosted feeds — the second curation group of the Interesting list,
+          below the keywords. Remove-only here: boosting a feed lives in the
+          sidebar's right-click menu, where the feed is in hand. */}
+      <section className="rounded-xl p-4 space-y-3" style={{ border: '1px solid var(--panel-border)' }}>
+        <div>
+          <h4 className="text-sm font-semibold" style={{ color: 'var(--list-title)' }}>
+            {t('preferences.rankingWeights.boostedFeedsTitle', 'Boosted feeds')}
+          </h4>
+          <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--list-summary)' }}>
+            {t('preferences.rankingWeights.boostedFeedsHelp', 'The newest unread articles of these feeds move to the top of the Interesting list, below your priority keywords. Applies regardless of the selected ranking method.')}
+          </p>
+        </div>
+        {boostedFeeds.length === 0 ? (
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--list-summary)' }}>
+            {t('preferences.rankingWeights.boostedFeedsEmpty', 'No boosted feeds yet. Right-click a feed in the sidebar and choose “Boost this feed”.')}
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {boostedFeeds.map((feedId) => {
+              const feed = subscriptions.find((s) => s.id === feedId);
+              return (
+                <span key={feedId} className="inline-flex items-center gap-1 rounded-full pl-2.5 pr-1 py-0.5 text-xs font-medium"
+                  style={{ background: 'var(--badge-bg)', color: 'var(--accent)' }}>
+                  {feed?.title || feedId}
+                  <button type="button" onClick={() => setBoostedFeeds(boostedFeeds.filter((id) => id !== feedId))}
+                    aria-label={t('preferences.rankingWeights.boostedFeedsRemove', 'Remove boost from {{feed}}', { feed: feed?.title || feedId })}
+                    className="rounded-full px-1 text-xs leading-none opacity-70 hover:opacity-100"
+                    style={{ color: 'var(--accent)' }}>×</button>
+                </span>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <div className="flex items-center justify-between gap-3 pt-3" style={{ borderTop: '1px solid var(--panel-border)' }}>

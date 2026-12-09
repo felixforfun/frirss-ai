@@ -98,6 +98,10 @@ export default function Sidebar() {
   const sidebarFontSize = parseInt(theme.fontSizes['sidebar-feed']) || 13;
 
   const collapsedCategories = useUiStore((s) => s.collapsedCategories);
+  // Flux dont les articles passent en tête de la vue Intéressant (« Booster
+  // ce flux » au menu contextuel). Set pour l'appartenance par ligne.
+  const boostedFeeds = useUiStore((s) => s.boostedFeeds);
+  const boostedFeedSet = useMemo(() => new Set(boostedFeeds), [boostedFeeds]);
   const toggleCategoryCollapsed = useUiStore((s) => s.toggleCategoryCollapsed);
   const savedCollapsed = useUiStore((s) => s.savedCollapsed);
   const toggleSavedCollapsed = useUiStore((s) => s.toggleSavedCollapsed);
@@ -644,6 +648,7 @@ export default function Sidebar() {
                     isSelected={selectedFeed?.id === feed.id}
                     unreadCount={unreadCounts[feed.id] || 0}
                     showFavicons={showFavicons}
+                    boosted={boostedFeedSet.has(feed.id)}
                     organizeMode={organizeMode}
                     onSelect={() => selectView(feed)}
                     onContextMenu={(e) => {
@@ -860,8 +865,13 @@ export function SidebarContextMenu({ target, x, y, onRename, onDelete, onClose }
   const feedSettings = useUiStore((s) => s.feedSettings);
   const setFeedAutoExtract = useUiStore((s) => s.setFeedAutoExtract);
   const setFeedLayout = useUiStore((s) => s.setFeedLayout);
+  const boostedFeeds = useUiStore((s) => s.boostedFeeds);
+  const setBoostedFeeds = useUiStore((s) => s.setBoostedFeeds);
   const isAutoExtract = isFeed ? (feedSettings[target.feed.id]?.autoExtract || false) : false;
   const feedLayout = isFeed ? (feedSettings[target.feed.id]?.layout || '') : '';
+  // Read live (not captured at open): the boost state must be current when
+  // the item renders, since the same menu shows both labels.
+  const isBoosted = isFeed ? boostedFeeds.includes(target.feed.id) : false;
 
   // Fermeture au clic en dehors. `pointerdown` et non `mousedown` : au doigt,
   // iOS n'émet pas de `mousedown` avant le `click`, si bien qu'une tape à côté
@@ -1018,6 +1028,25 @@ export function SidebarContextMenu({ target, x, y, onRename, onDelete, onClose }
               onClose();
             }}
           />
+          {/* Boost : les articles du flux passent en tête de la vue
+              Intéressant, sous les mots-clés personnels. Réordonnage pur —
+              aucun re-classement au basculement. */}
+          <ContextMenuItem
+            icon={
+              <svg className="w-3.5 h-3.5" fill={isBoosted ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+              </svg>
+            }
+            label={isBoosted ? t('sidebar.unboostFeed') : t('sidebar.boostFeed')}
+            onClick={() => {
+              setBoostedFeeds(
+                isBoosted
+                  ? boostedFeeds.filter((id) => id !== feed.id)
+                  : [...boostedFeeds, feed.id],
+              );
+              onClose();
+            }}
+          />
         </>
       )}
 
@@ -1100,6 +1129,8 @@ interface FeedItemProps {
   isSelected: boolean;
   unreadCount: number;
   showFavicons: boolean;
+  /** Feed boosted to the top of Interesting — shows a small persistent marker. */
+  boosted?: boolean;
   organizeMode: boolean;
   onSelect: () => void;
   onContextMenu: (e: ReactMouseEvent) => void;
@@ -1126,7 +1157,7 @@ interface FeedItemProps {
  */
 export const FEED_LONG_PRESS_MS = 500;
 
-export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organizeMode, onSelect, onContextMenu, onOpenMenu, onDragStart, onDragOver, onDrop }: FeedItemProps) {
+export function FeedItem({ feed, isSelected, unreadCount, showFavicons, boosted, organizeMode, onSelect, onContextMenu, onOpenMenu, onDragStart, onDragOver, onDrop }: FeedItemProps) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -1215,6 +1246,21 @@ export function FeedItem({ feed, isSelected, unreadCount, showFavicons, organize
           style={{ background: 'var(--danger, #ef4444)' }}
           title={t('sidebar.loadError')}
         />
+      )}
+      {/* Flux boosté : marqueur discret avant le titre — visible d'un coup
+          d'œil sans ouvrir le menu, et cohérent avec le badge du classement
+          (l'accent). Place entre la favicon et le titre, il ne déplace pas
+          le compteur de non-lus. */}
+      {boosted && !organizeMode && (
+        <svg
+          className="w-2.5 h-2.5 flex-shrink-0"
+          style={{ color: 'var(--accent)' }}
+          fill="currentColor"
+          viewBox="0 0 20 20"
+          aria-label={t('sidebar.boostedFeed')}
+        >
+          <path d="M10 1.5l4.5 6h-3V18h-3V7.5h-3L10 1.5z" />
+        </svg>
       )}
       <span className="truncate flex-1 text-left">
         {feed.title}

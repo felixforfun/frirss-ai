@@ -27,6 +27,9 @@
     "editFeed": "Modifica il feed",
     "openSite": "Apri il sito",
     "autoExtract": "Articolo completo automatico",
+    "boostFeed": "Metti in evidenza questo feed",
+    "unboostFeed": "Rimuovi l'evidenza dal feed",
+    "boostedFeed": "Feed in evidenza",
     "unsubscribe": "Annulla l'iscrizione",
     "rename": "Rinomina",
     "renameFeed": "Rinomina il feed",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "Aggiungi parola chiave…",
       "priorityKeywordsAdd": "Aggiungi",
       "priorityKeywordsRemove": "Rimuovi la parola chiave {{keyword}}",
-      "priorityKeywordsFinePrint": "Corrisponde a parole intere nel titolo, senza distinguere maiuscole e minuscole. Fino a {{max}} parole chiave. Salvataggio automatico nel tuo account."
+      "priorityKeywordsFinePrint": "Corrisponde a parole intere nel titolo, senza distinguere maiuscole e minuscole. Fino a {{max}} parole chiave. Salvataggio automatico nel tuo account.",
+      "boostedFeedsTitle": "Feed in evidenza",
+      "boostedFeedsHelp": "Gli articoli non letti più recenti di questi feed vanno in cima all'elenco Interessante, sotto le parole chiave prioritarie. Vale per qualsiasi metodo di ordinamento.",
+      "boostedFeedsEmpty": "Nessun feed in evidenza. Fai clic destro su un feed nella barra laterale e scegli «Metti in evidenza questo feed».",
+      "boostedFeedsRemove": "Rimuovi l'evidenza da {{feed}}"
     }
   },
   "login": {

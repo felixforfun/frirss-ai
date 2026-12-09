@@ -27,6 +27,9 @@
     "editFeed": "Edytuj kanał",
     "openSite": "Otwórz stronę",
     "autoExtract": "Automatyczny pełny artykuł",
+    "boostFeed": "Wyróżnij ten kanał",
+    "unboostFeed": "Usuń wyróżnienie kanału",
+    "boostedFeed": "Kanał wyróżniony",
     "unsubscribe": "Anuluj subskrypcję",
     "rename": "Zmień nazwę",
     "renameFeed": "Zmień nazwę kanału",
@@ -590,7 +593,11 @@
       "priorityKeywordsPlaceholder": "Dodaj słowo kluczowe…",
       "priorityKeywordsAdd": "Dodaj",
       "priorityKeywordsRemove": "Usuń słowo kluczowe {{keyword}}",
-      "priorityKeywordsFinePrint": "Dopasowuje całe słowa w tytule, bez rozróżniania wielkości liter. Maksymalnie {{max}} słów kluczowych. Zapisuje się automatycznie na Twoim koncie."
+      "priorityKeywordsFinePrint": "Dopasowuje całe słowa w tytule, bez rozróżniania wielkości liter. Maksymalnie {{max}} słów kluczowych. Zapisuje się automatycznie na Twoim koncie.",
+      "boostedFeedsTitle": "Wyróżnione kanały",
+      "boostedFeedsHelp": "Najnowsze nieprzeczytane artykuły z tych kanałów trafiają na szczyt listy Ciekawe, pod twoimi słowami kluczowymi. Działa niezależnie od wybranej metody rankingu.",
+      "boostedFeedsEmpty": "Nie masz jeszcze wyróżnionych kanałów. Kliknij kanał prawym przyciskiem na pasku bocznym i wybierz „Wyróżnij ten kanał”.",
+      "boostedFeedsRemove": "Usuń wyróżnienie kanału {{feed}}"
     }
   },
   "login": {

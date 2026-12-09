@@ -27,6 +27,9 @@
     "editFeed": "Editar o feed",
     "openSite": "Abrir o site",
     "autoExtract": "Artigo completo automático",
+    "boostFeed": "Destacar este feed",
+    "unboostFeed": "Remover destaque do feed",
+    "boostedFeed": "Feed destacado",
     "unsubscribe": "Cancelar subscrição",
     "rename": "Renomear",
     "renameFeed": "Renomear o feed",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "Adicionar palavra-chave…",
       "priorityKeywordsAdd": "Adicionar",
       "priorityKeywordsRemove": "Remover palavra-chave {{keyword}}",
-      "priorityKeywordsFinePrint": "Corresponde a palavras inteiras no título, sem diferenciar maiúsculas. Até {{max}} palavras-chave. Guarda automaticamente na sua conta."
+      "priorityKeywordsFinePrint": "Corresponde a palavras inteiras no título, sem diferenciar maiúsculas. Até {{max}} palavras-chave. Guarda automaticamente na sua conta.",
+      "boostedFeedsTitle": "Feeds destacados",
+      "boostedFeedsHelp": "Os artigos não lidos mais recentes destes feeds sobem para o topo da lista Interessante, abaixo das suas palavras-chave prioritárias. Vale para qualquer método de ordenação.",
+      "boostedFeedsEmpty": "Ainda não há feeds destacados. Clique com o botão direito num feed na barra lateral e escolha «Destacar este feed».",
+      "boostedFeedsRemove": "Remover destaque de {{feed}}"
     }
   },
   "login": {

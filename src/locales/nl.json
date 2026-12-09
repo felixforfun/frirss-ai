@@ -27,6 +27,9 @@
     "editFeed": "Feed bewerken",
     "openSite": "Site openen",
     "autoExtract": "Volledig artikel automatisch",
+    "boostFeed": "Deze feed boosten",
+    "unboostFeed": "Boost verwijderen",
+    "boostedFeed": "Gebooste feed",
     "unsubscribe": "Uitschrijven",
     "rename": "Hernoemen",
     "renameFeed": "Feed hernoemen",
@@ -578,7 +581,11 @@
       "priorityKeywordsPlaceholder": "Trefwoord toevoegen…",
       "priorityKeywordsAdd": "Toevoegen",
       "priorityKeywordsRemove": "Trefwoord {{keyword}} verwijderen",
-      "priorityKeywordsFinePrint": "Matcht hele woorden in de titel, zonder onderscheid in hoofdletters. Maximaal {{max}} trefwoorden. Wordt automatisch in je account opgeslagen."
+      "priorityKeywordsFinePrint": "Matcht hele woorden in de titel, zonder onderscheid in hoofdletters. Maximaal {{max}} trefwoorden. Wordt automatisch in je account opgeslagen.",
+      "boostedFeedsTitle": "Gebooste feeds",
+      "boostedFeedsHelp": "De nieuwste ongelezen artikelen van deze feeds komen bovenaan de lijst Interessant, onder je prioritaire trefwoorden. Geldt ongeacht de gekozen sorteermethode.",
+      "boostedFeedsEmpty": "Nog geen gebooste feeds. Klik met de rechtermuisknop op een feed in de zijbalk en kies «Deze feed boosten».",
+      "boostedFeedsRemove": "Boost van {{feed}} verwijderen"
     }
   },
   "login": {

@@ -287,3 +287,54 @@ describe('ArticleList — per-feed cap on the Interesting ranking pool', () => {
     expect(ranker).not.toHaveBeenCalled();
   });
 });
+
+describe('ArticleList — feed boosts', () => {
+  const titles = () => [...document.querySelectorAll('.article-card__title, .article-title')].map((node) => node.textContent);
+  const setup = () => {
+    const articles = [
+      article('1', 'Rust compiler', 'feed/a'),
+      article('2', 'Garden tips', 'feed/b'),
+      article('3', 'Politics', 'feed/a'),
+      article('4', 'Rust digest', 'feed/b'),
+    ];
+    useUiStore.setState({ layoutMode: 'desktop' });
+    useFeedStore.setState({
+      filter: 'interesting',
+      loading: false,
+      articles,
+      subscriptions: feeds,
+      savedArticleSignals: [],
+      selectedFeed: null,
+      searchQuery: '',
+    });
+    // Deterministic ranker: it reverses whatever pool it receives.
+    ranker.mockImplementationOnce((pool) => [...pool].reverse());
+    render(<ArticleList />);
+  };
+
+  it('groups boosted-feed articles below the keyword pins, above the ranked rest', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    useUiStore.setState({ interestingPriorityKeywords: ['rust'], boostedFeeds: ['feed/b'] });
+    setup();
+    // Ranked (reversed pool): 4,3,2,1. Keyword group keeps its ranked order
+    // (4 matches 'rust', 1 too); among the rest, feed/b (2) beats feed/a (3).
+    expect(titles()).toEqual(['Rust digest', 'Rust compiler', 'Garden tips', 'Politics']);
+  });
+
+  it('without keywords, boosted-feed articles lead the list', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    useUiStore.setState({ interestingPriorityKeywords: [], boostedFeeds: ['feed/b'] });
+    setup();
+    expect(titles()).toEqual(['Rust digest', 'Garden tips', 'Politics', 'Rust compiler']);
+  });
+
+  it('toggling the boost reorders without re-consulting the ranker', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    useUiStore.setState({ interestingPriorityKeywords: [], boostedFeeds: ['feed/b'] });
+    setup();
+    expect(ranker).toHaveBeenCalledTimes(1);
+    act(() => { useUiStore.setState({ boostedFeeds: [] }); });
+    expect(titles()).toEqual(['Rust digest', 'Politics', 'Garden tips', 'Rust compiler']);
+    expect(ranker).toHaveBeenCalledTimes(1);
+  });
+});
