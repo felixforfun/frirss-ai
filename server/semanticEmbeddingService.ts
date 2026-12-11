@@ -23,7 +23,32 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_semantic_embedding_cache_updated
     ON semantic_embedding_cache(updated_at);
 `);
-db.prepare('DELETE FROM semantic_embedding_cache WHERE updated_at < datetime(\'now\', \'-90 days\')').run();
+// ── Cache retention ─────────────────────────────────────────────────
+// Vectors outlive the ranking window but are expensive to re-derive (the
+// embedding provider can be unavailable for hours at a time), and a long
+// backlog lets calibration/evaluation passes rebuild older cohorts without
+// re-embedding. Rows are therefore kept for a full year, refreshed on every
+// re-embed (cache hits do NOT refresh the clock). Purged at startup and then
+// hourly, like the session cleanup in db.ts:
+//   1. age — not re-written for 365 days;
+//   2. superseded preprocessing — prep_version below the current
+//      SEMANTIC_PREP_VERSION (a prep change makes old vectors wrong for the
+//      current text pipeline; higher versions are left untouched).
+const SEMANTIC_CACHE_RETENTION_DAYS = 365;
+
+function purgeSemanticEmbeddingCache(): number {
+  const aged = db.prepare(`DELETE FROM semantic_embedding_cache
+    WHERE updated_at < datetime('now', ?)`)
+    .run('-' + SEMANTIC_CACHE_RETENTION_DAYS + ' days').changes;
+  const superseded = db.prepare(`DELETE FROM semantic_embedding_cache
+    WHERE prep_version < ?`).run(SEMANTIC_PREP_VERSION).changes;
+  return aged + superseded;
+}
+
+purgeSemanticEmbeddingCache();
+const semanticCacheCleanupTimer = setInterval(purgeSemanticEmbeddingCache, 60 * 60 * 1000);
+// Don't keep the event loop alive just for the cleanup timer
+semanticCacheCleanupTimer.unref?.();
 
 /** One in-flight embedding per cache key across concurrent requests. */
 const semanticInFlight = new Map<string, Promise<number[] | null>>();
