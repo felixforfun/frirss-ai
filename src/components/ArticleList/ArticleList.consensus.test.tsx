@@ -23,6 +23,7 @@ vi.mock('../../api/intelligence', () => ({
     provider: null,
   })),
   getSemanticScores: vi.fn(() => Promise.resolve({ status: 'ok', scores: {}, missing: [] })),
+  getStoryGroups: vi.fn(() => Promise.resolve({ status: 'ok', groups: [], missing: [], provider: null })),
 }));
 
 vi.mock('../../lib/intelligenceRanking', async (importOriginal) => {

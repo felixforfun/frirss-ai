@@ -11,6 +11,7 @@ vi.mock('../../api/intelligence', () => ({
   getArticleFeedback: vi.fn(() => Promise.resolve([])),
   setArticleFeedback: vi.fn(() => Promise.resolve()),
   removeArticleFeedback: vi.fn(() => Promise.resolve()),
+  getStoryGroups: vi.fn(() => Promise.resolve({ status: 'ok', groups: [], missing: [], provider: null })),
 }));
 vi.mock('../../lib/intelligenceRanking', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/intelligenceRanking')>();

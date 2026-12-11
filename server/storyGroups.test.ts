@@ -37,12 +37,18 @@ function provider(id: 'openrouter' | 'ollama' = 'openrouter') {
 
 type MockEmbedJob = { text: string; key: string };
 
-/** Mock semanticEmbeddingsFor: return a unit-ish vector per known job key. */
+/** Mock semanticEmbeddingsFor: return a UNIT-normalised vector per key,
+ *  mirroring the real service (which normalises before caching), so the
+ *  similarity matrix holds cosines like production. */
 function stubEmbeddings(vectorsByKey: Record<string, number[]>) {
   vi.mocked(semanticEmbeddingsFor).mockImplementation(async (_provider, jobs: MockEmbedJob[]) => ({
     vectors: jobs
       .filter((job) => vectorsByKey[job.key] !== undefined)
-      .map((job) => ({ key: job.key, vector: vectorsByKey[job.key] })),
+      .map((job) => {
+        const raw = vectorsByKey[job.key];
+        const norm = Math.sqrt(raw.reduce((sum, value) => sum + value * value, 0));
+        return { key: job.key, vector: raw.map((value) => value / norm) };
+      }),
     notAttempted: new Set<string>(),
     failures: 0,
   }));
@@ -89,7 +95,7 @@ afterEach(() => {
 describe('computeStoryGroups', () => {
   it('groups a cross-publisher pair and leaves the unrelated article out', async () => {
     const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
-    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:b.com' });
     const c = article({ url: 'https://c.com/other', title: 'Different topic', content: 'Something else.', publisher: 'host:c.com' });
     vectorFor(a.title, a.content, SAME_STORY_A);
     vectorFor(b.title, b.content, SAME_STORY_B);
@@ -116,7 +122,7 @@ describe('computeStoryGroups', () => {
 
   it('attaches a resolved Techmeme item without counting it as an origin and never as canonical', async () => {
     const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
-    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:b.com' });
     const t = article({
       url: 'https://www.techmeme.com/perma/abc',
       canonicalUrl: 'https://a.com/story',
@@ -154,7 +160,7 @@ describe('computeStoryGroups', () => {
 
   it('re-derives the publisher of link-feed items from the article URL', async () => {
     const a = article({ url: 'https://real-site.com/article', publisher: 'host:pinboard.in' });
-    const b = article({ url: 'https://other.org/same-story', title: 'A story', content: 'A body.', publisher: 'host:other.org' });
+    const b = article({ url: 'https://other.org/same-story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:other.org' });
     vectorFor(a.title, a.content, SAME_STORY_A);
     vectorFor(b.title, b.content, SAME_STORY_B);
 
@@ -195,7 +201,7 @@ describe('computeStoryGroups', () => {
     const brief = article({
       url: 'https://brief.example/story',
       title: 'A story',
-      content: 'A body.',
+      content: 'A body, brief.',
       publisher: 'host:brief.example',
     });
     vectorFor(liveblog.title, liveblog.content, SAME_STORY_A);
@@ -208,7 +214,7 @@ describe('computeStoryGroups', () => {
 
   it('reports missing vectors as partial and still groups the embedded subset', async () => {
     const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
-    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:b.com' });
     vectorFor(a.title, a.content, SAME_STORY_A);
     // b has NO vector: it must show up as missing, and no group may form
     // from a gapped cohort.
@@ -229,7 +235,7 @@ describe('computeStoryGroups', () => {
 
   it('caches complete results for the same cohort', async () => {
     const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
-    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:b.com' });
     vectorFor(a.title, a.content, SAME_STORY_A);
     vectorFor(b.title, b.content, SAME_STORY_B);
 
