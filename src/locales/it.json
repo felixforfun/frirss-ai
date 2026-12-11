@@ -199,6 +199,7 @@
     "closeFind": "Chiudi ricerca"
   },
   "preferences": {
+    "storyGroups": "Raggruppa gli articoli che coprono la stessa notizia",
     "title": "Preferenze",
     "resetAll": "Reimposta tutto",
     "confirm": "Confermare?",

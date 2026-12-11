@@ -91,6 +91,9 @@ const SEMANTIC_REFERENCE_RETRY_LIMIT = 5;
  */
 const EXTERNAL_POLL_DELAYS_MS = [3000, 10000, 30000];
 const EXTERNAL_POLL_TOTAL_MS = 10 * 60 * 1000;
+/** Story-grouping poll cadence and budget (independent of the signal stack). */
+const STORY_POLL_DELAY_MS = 8000;
+const STORY_POLL_TOTAL_MS = 10 * 60 * 1000;
 /** The acquisition layer asks for at most 300 candidates per cycle (rework §5 Phase 1.2). */
 const ACQUISITION_CAP = 300;
 
@@ -177,6 +180,9 @@ export default function ArticleList() {
   const docScroll = useDocScrollMode();
   // A feed can override the global layout (set from its sidebar context menu).
   const activeDisplaySettings = deviceDisplaySettings[isMobile ? 'mobile' : 'desktop'];
+  // Story grouping (server full-text clustering) can be switched off in
+  // Settings → Layout; off means no story rows AND no background fetches.
+  const storyGroupsEnabled = activeDisplaySettings.storyGroups !== false;
   const editableDisplaySettings = deviceDisplaySettings[settingsProfile];
   const rowActions = activeDisplaySettings.rowActions;
   const showListFavicons = !!activeDisplaySettings.feedIcons;
@@ -1004,20 +1010,12 @@ export default function ArticleList() {
     acquisitionControllerRef.current?.abort();
     acquisitionControllerRef.current = controller;
     window.clearTimeout(pollTimerRef.current);
-    // Whether the last story-groups response still had pending vectors;
-    // drives the poll below (set false until a response says otherwise).
-    let storyMissing = false;
 
     const request = async (attempt: number, startedAt: number): Promise<void> => {
       if (controller.signal.aborted || evidenceRunRef.current !== run) return;
       const candidates = missingPairs(latestArticlesRef.current.slice(0, ACQUISITION_CAP), externalSignalSources, evidenceRef.current, Date.now());
       const consensusWanted = externalSignalSources.includes('consensus');
-      // Story grouping runs over the WHOLE pool, not the evidence-missing
-      // subset: grouping needs every article even when its signals are
-      // already measured. Full-text vectors embed in token-capped waves, so
-      // the server reports `missing` and the poll below keeps asking until
-      // the pool is fully embedded (then it stays cached for a year).
-      if (!candidates.length && attempt > 0 && !storyMissing) return;
+      if (!candidates.length && attempt > 0) return;
       const byUrl = new Map(latestArticlesRef.current.map((article) => [article.url, article]));
       const toSignalRequest = ({ url, title, summary, content, published }: Article): ExternalSignalArticle => ({
         url, title, summary, content, published: published || undefined,
@@ -1027,33 +1025,17 @@ export default function ArticleList() {
         publisher: publisherByFeedRef.current.get(byUrl.get(url)?.sourceId ?? '') ?? '',
         published: byUrl.get(url)?.published ?? 0,
       });
-      const toStoryRequest = (article: Article) => ({
-        url: article.url,
-        canonicalUrl: article.canonicalUrl || undefined,
-        title: article.title,
-        content: article.content,
-        publisher: publisherByFeedRef.current.get(article.sourceId) ?? '',
-        published: article.published,
-      });
-      const storyPool = latestArticlesRef.current.slice(0, ACQUISITION_CAP);
       try {
-        const [signals, coverage, story] = await Promise.all([
+        const [signals, coverage] = await Promise.all([
           candidates.length
             ? getExternalSignals(candidates.map(toSignalRequest), externalSignalSources, controller.signal)
             : Promise.resolve(null),
           consensusWanted
             ? getCoverage(candidates.map(toCoverageRequest), controller.signal).catch(() => null)
             : Promise.resolve(null),
-          storyPool.length
-            ? getStoryGroups(storyPool.map(toStoryRequest), controller.signal).catch(() => null)
-            : Promise.resolve(null),
         ]);
         if (controller.signal.aborted || evidenceRunRef.current !== run) return;
         const fetchedAt = Date.now();
-        if (story) {
-          storyMissing = story.missing.length > 0;
-          setStoryGroups(story);
-        }
         if (signals) {
           // The server may still be a v1 image (rolling swap): convert legacy
           // slots; otherwise contract v2 states arrive directly.
@@ -1086,7 +1068,7 @@ export default function ArticleList() {
           useDiscoveryCoverageStore.getState().set(counts.measured, counts.candidates);
         }
         const pending = signals?.pending ?? [];
-        if ((pending.length || storyMissing) && Date.now() - startedAt < EXTERNAL_POLL_TOTAL_MS) {
+        if (pending.length && Date.now() - startedAt < EXTERNAL_POLL_TOTAL_MS) {
           const delay = EXTERNAL_POLL_DELAYS_MS[Math.min(attempt, EXTERNAL_POLL_DELAYS_MS.length - 1)];
           pollTimerRef.current = window.setTimeout(() => { void request(attempt + 1, startedAt); }, delay);
         }
@@ -1103,6 +1085,67 @@ export default function ArticleList() {
   // trigger; slider moves and content refreshes never reach the network here.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInterestingView, acquisition, externalSignalSourcesKey, interestingCohortKey]);
+  const storiesCohortKey = useMemo(
+    () => evidenceCohortKey((isInterestingView ? interestingPool.pool : articles).slice(0, ACQUISITION_CAP)),
+    [articles, interestingPool, isInterestingView],
+  );
+  // ── Story grouping acquisition ────────────────────────────────────────
+  // A display feature of its own, deliberately NOT part of the external-
+  // signal acquisition: it must run for EVERY algorithm (and in the plain
+  // lists too), otherwise the feed shows no story rows whenever no signal
+  // experiment is enabled — the exact failure shipped in v1. Keyed on the
+  // displayed pool's cohort; polls while the server reports missing
+  // full-text vectors (token-capped embedding waves fill the server cache
+  // over the first minutes; vectors persist for a year, so later cohorts
+  // are near-free).
+  useEffect(() => {
+    if (!storiesCohortKey || !storyGroupsEnabled) {
+      setStoryGroups(null);
+      return;
+    }
+    setStoryGroups(null);
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    let timer: number | undefined;
+    const request = (attempt: number): void => {
+      timer = window.setTimeout(() => {
+        if (controller.signal.aborted) return;
+        const pool = latestArticlesRef.current.slice(0, ACQUISITION_CAP);
+        if (!pool.length) return;
+        const toStoryRequest = (article: Article) => ({
+          url: article.url,
+          canonicalUrl: article.canonicalUrl || undefined,
+          title: article.title,
+          content: article.content,
+          publisher: publisherByFeedRef.current.get(article.sourceId) ?? '',
+          published: article.published,
+        });
+        void getStoryGroups(pool.map(toStoryRequest), controller.signal).then((story) => {
+          if (controller.signal.aborted) return;
+          setStoryGroups(story);
+          if (story.missing.length && Date.now() - startedAt < STORY_POLL_TOTAL_MS) {
+            request(attempt + 1);
+          }
+        }).catch(() => {
+          // Timeout or network failure: the server cache keeps every wave's
+          // vectors, so the fill is resumable — retry within the budget.
+          if (!controller.signal.aborted && Date.now() - startedAt < STORY_POLL_TOTAL_MS) {
+            request(attempt + 1);
+          }
+        });
+      }, attempt === 0 ? 0 : STORY_POLL_DELAY_MS);
+    };
+    request(0);
+    return () => {
+      controller.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  // Cohort-keyed like the other acquisitions; latestArticlesRef supplies
+  // fresh articles at each poll (new items, resolved Techmeme canonicals).
+  // The enabled switch is a dependency: turning grouping off stops the
+  // polls and drops the rows immediately, turning it on refetches.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storiesCohortKey, storyGroupsEnabled]);
 
   // ── Semantic scores (soft balanced margin) ───────────────────────────
   // Fetched only when the selected ranking uses them AND the feedback or the
@@ -1248,48 +1291,11 @@ export default function ArticleList() {
         ? [...ordered.filter((article) => keywordIds.has(article.id)), ...boosted, ...rest]
         : [...boosted, ...rest];
     }
-    // Story grouping (server full-text clustering): the non-canonical
-    // members of a returned story collapse into ONE row, placed at the
-    // position of the story's best-ranked member. The row shows the
-    // server-picked canonical article (wire preferred, liveblogs and
-    // Techmeme demoted, fullest text wins); the ×N chip folds out the
-    // other coverage. Same-publisher clusters never reach the client
-    // (display contract: ≥ 2 editorial origins), so a WELT video page
-    // pair stays two rows.
-    if (storyGroups?.groups.length) {
-      const groupByMemberUrl = new Map<string, StoryGroup>();
-      for (const group of storyGroups.groups) {
-        for (const url of group.members) groupByMemberUrl.set(url, group);
-      }
-      if (groupByMemberUrl.size) {
-        const articleByUrl = new Map(ordered.map((article) => [article.url, article]));
-        const emitted = new Set<string>();
-        const collapsed: Article[] = [];
-        for (const article of ordered) {
-          const group = groupByMemberUrl.get(article.url);
-          if (!group) { collapsed.push(article); continue; }
-          if (emitted.has(group.clusterId)) continue;
-          emitted.add(group.clusterId);
-          const canonical = articleByUrl.get(group.canonical) ?? article;
-          const members = group.members
-            .map((url) => articleByUrl.get(url))
-            .filter((member): member is Article => !!member);
-          collapsed.push({
-            ...canonical,
-            story: {
-              clusterId: group.clusterId,
-              members,
-              origins: group.origins,
-              publishers: group.publishers,
-              wire: group.wire,
-            },
-          });
-        }
-        return collapsed;
-      }
-    }
-    return ordered;
-  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds, storyGroups]);
+    // Grid mode shows plain cards: no story chip exists there, so members
+    // would be collapsed into an indistinguishable card — grouping applies
+    // to the list modes only.
+    return collapseIntoStories(ordered, !gridLayout && storyGroupsEnabled ? storyGroups : null);
+  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds, storyGroups, storyGroupsEnabled, gridLayout]);
   // Keyword → article id, for the badge on pinned rows. Every matched article
   // sits in the pinned group by construction, so the map only needs the ranked order.
   const pinnedKeywordById = useMemo(() => {
@@ -1301,7 +1307,14 @@ export default function ArticleList() {
     }
     return map;
   }, [rankedArticles, priorityKeywords, isInterestingView]);
-  const groups = groupByDate(filter === 'interesting' ? rankedArticles : articles);
+  // Plain lists (all/unread/starred/feed/category) get the same story
+  // collapse as the Interesting ranking; the fetched cohort is the newest
+  // ACQUISITION_CAP items, older pages stay ungrouped.
+  const collapsedArticles = useMemo(
+    () => (filter === 'interesting' ? articles : collapseIntoStories(articles, !gridLayout && storyGroupsEnabled ? storyGroups : null)),
+    [articles, filter, storyGroups, storyGroupsEnabled, gridLayout],
+  );
+  const groups = groupByDate(filter === 'interesting' ? rankedArticles : collapsedArticles);
 
   // Une liste vide ne veut dire « il n'y a plus rien » que si le flux est
   // épuisé. Vidée alors que `continuation` promet une page suivante, elle
@@ -2590,6 +2603,50 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
       />
     </div>
   );
+}
+
+/**
+ * Collapse the non-canonical members of every returned story into ONE row,
+ * placed at the position of the story's best-ranked member. The row shows
+ * the server-picked canonical article (wire preferred, liveblogs and
+ * Techmeme demoted, fullest text wins); the ×N chip folds out the other
+ * coverage. Same-publisher clusters never reach the client (display
+ * contract: ≥ 2 editorial origins), so a WELT video-page pair stays two
+ * rows. Used by the Interesting ranking AND the plain lists; groups whose
+ * members are not in the current list (stale cohort, other stream) simply
+ * don't match and leave the list untouched.
+ */
+function collapseIntoStories(ordered: Article[], storyGroups: StoryGroupsResponse | null): Article[] {
+  if (!storyGroups?.groups.length) return ordered;
+  const groupByMemberUrl = new Map<string, StoryGroup>();
+  for (const group of storyGroups.groups) {
+    for (const url of group.members) groupByMemberUrl.set(url, group);
+  }
+  if (!groupByMemberUrl.size) return ordered;
+  const articleByUrl = new Map(ordered.map((article) => [article.url, article]));
+  const emitted = new Set<string>();
+  const collapsed: Article[] = [];
+  for (const article of ordered) {
+    const group = groupByMemberUrl.get(article.url);
+    if (!group) { collapsed.push(article); continue; }
+    if (emitted.has(group.clusterId)) continue;
+    emitted.add(group.clusterId);
+    const canonical = articleByUrl.get(group.canonical) ?? article;
+    const members = group.members
+      .map((url) => articleByUrl.get(url))
+      .filter((member): member is Article => !!member);
+    collapsed.push({
+      ...canonical,
+      story: {
+        clusterId: group.clusterId,
+        members,
+        origins: group.origins,
+        publishers: group.publishers,
+        wire: group.wire,
+      },
+    });
+  }
+  return collapsed;
 }
 
 /**

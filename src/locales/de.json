@@ -199,6 +199,7 @@
     "closeFind": "Suche schließen"
   },
   "preferences": {
+    "storyGroups": "Artikel zum selben Thema gruppieren",
     "title": "Einstellungen",
     "resetAll": "Alles zurücksetzen",
     "confirm": "Bestätigen?",

@@ -53,6 +53,18 @@ export default function LayoutTab() {
               />
             </span>
           </div>
+          <div className="flex items-start justify-between gap-4 select-none mt-4">
+            <span className="text-xs" style={{ color: 'var(--list-summary)' }}>
+              {t('preferences.storyGroups', 'Group articles covering the same story')}
+            </span>
+            <span className="mt-0.5">
+              <ToggleSwitch
+                checked={deviceDisplaySettings[device].storyGroups}
+                onChange={(v: boolean) => setDeviceDisplaySetting(device, 'storyGroups', v)}
+                ariaLabel={`${device === 'mobile' ? 'Mobile' : 'Desktop'}: ${t('preferences.storyGroups', 'Group articles covering the same story')}`}
+              />
+            </span>
+          </div>
         </section>
       ))}
     </div>

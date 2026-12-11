@@ -196,8 +196,13 @@ Further findings:
   ~6–7k tokens). Up to 12 waves per request; the client polls while
   `missing` is non-empty (10-minute budget). Cold-pool fill ≈ 300 texts ≈
   75 waves ≈ a few minutes, then cached for a year.
-- **UI:** grouping applies to the Interesting view (compact + standard list
-  modes and the mobile swipe list); grid shows the canonical article
-  without a story chip (v1). Non-canonical members are collapsed into the
-  story row; the ×N chip folds out member rows rendered as siblings
-  outside the mobile swipe wrapper (member rows are tap-only, no swipe).
+- **UI:** grouping applies to every list view (Interesting ranking and the
+  plain lists, compact + standard list modes and the mobile swipe list);
+  grid shows the canonical article without a story chip (v1). The story
+  acquisition is its own effect, keyed on the displayed pool's cohort and
+  independent of the external-signal stack — v1 initially wired it into
+  the signals acquisition, which never fired for algorithms without
+  signal sources, so no story rows appeared at all. Non-canonical members
+  are collapsed into the story row; the ×N chip folds out member rows
+  rendered as siblings outside the mobile swipe wrapper (member rows are
+  tap-only, no swipe).

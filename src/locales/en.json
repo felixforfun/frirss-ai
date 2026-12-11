@@ -199,6 +199,7 @@
     "closeFind": "Close search"
   },
   "preferences": {
+    "storyGroups": "Group articles covering the same story",
     "title": "Preferences",
     "resetAll": "Reset all",
     "confirm": "Confirm?",

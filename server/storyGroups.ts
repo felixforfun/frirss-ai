@@ -59,8 +59,10 @@ const STORY_CACHE_TTL_MS = 5 * 60_000;
  */
 const STORY_MAX_EMBEDS_PER_REQUEST = 4;
 
-/** Embedding waves per request; the client polls while `missing` is non-empty. */
-const STORY_MAX_WAVES_PER_REQUEST = 12;
+/** Embedding waves per request; the client polls while `missing` is non-empty.
+ *  Six waves ≈ 24 full texts ≈ 10–20 s of provider calls — comfortably inside
+ *  the client's 60 s request timeout even on a slow provider. */
+const STORY_MAX_WAVES_PER_REQUEST = 6;
 
 /** Abort the wave loop when the provider looks unhealthy (nothing lands). */
 const STORY_MAX_CONSECUTIVE_FAILURES = 8;

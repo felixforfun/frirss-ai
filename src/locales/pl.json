@@ -203,6 +203,7 @@
     "closeFind": "Zamknij wyszukiwanie"
   },
   "preferences": {
+    "storyGroups": "Grupuj artykuły o tym samym wydarzeniu",
     "title": "Preferencje",
     "resetAll": "Zresetuj wszystko",
     "confirm": "Potwierdzić?",

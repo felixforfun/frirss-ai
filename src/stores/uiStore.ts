@@ -22,8 +22,8 @@ function normalizeImagePreset(v: unknown): OfflineImagePreset {
 }
 
 export type Shortcuts = Record<string, string>;
-export type DisplaySettingKey = 'feedName' | 'feedIcons' | 'dateSeparators' | 'serverBar' | 'layout' | 'wrapTitles' | 'showArticleVoting';
-export interface DeviceDisplaySettings { feedName: boolean; feedIcons: boolean; dateSeparators: boolean; serverBar: boolean; layout: string; wrapTitles: boolean; showArticleVoting: boolean; rowActions: RowActionSettings; }
+export type DisplaySettingKey = 'feedName' | 'feedIcons' | 'dateSeparators' | 'serverBar' | 'layout' | 'wrapTitles' | 'showArticleVoting' | 'storyGroups';
+export interface DeviceDisplaySettings { feedName: boolean; feedIcons: boolean; dateSeparators: boolean; serverBar: boolean; layout: string; wrapTitles: boolean; showArticleVoting: boolean; storyGroups: boolean; rowActions: RowActionSettings; }
 function loadDeviceDisplaySettings(device: 'mobile' | 'desktop'): DeviceDisplaySettings {
   const saved = loadJson<Partial<DeviceDisplaySettings>>(`frirss_display_${device}`, {});
   return {
@@ -34,6 +34,8 @@ function loadDeviceDisplaySettings(device: 'mobile' | 'desktop'): DeviceDisplayS
     layout: typeof saved.layout === 'string' && ['2', '3', 'grid'].includes(saved.layout) ? saved.layout : (localStorage.getItem('frirss_panelLayout') || '3'),
     wrapTitles: saved.wrapTitles === true,
     showArticleVoting: saved.showArticleVoting !== false,
+    // Story grouping (server full-text clustering): on by default, opt-out here.
+    storyGroups: saved.storyGroups !== false,
     // Migrate the former global preference into both device profiles on first load.
     rowActions: normalizeRowActions(saved.rowActions ?? loadJson('frirss_rowActions', null)),
   };

@@ -199,6 +199,7 @@
     "closeFind": "Fechar pesquisa"
   },
   "preferences": {
+    "storyGroups": "Agrupar artigos sobre a mesma história",
     "title": "Preferências",
     "resetAll": "Repor tudo",
     "confirm": "Confirmar?",

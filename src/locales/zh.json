@@ -199,6 +199,7 @@
     "closeFind": "关闭搜索"
   },
   "preferences": {
+    "storyGroups": "将同一新闻的报道归为一组",
     "title": "偏好设置",
     "resetAll": "重置全部",
     "confirm": "确认？",

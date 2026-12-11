@@ -199,6 +199,7 @@
     "closeFind": "Fermer la recherche"
   },
   "preferences": {
+    "storyGroups": "Regrouper les articles qui couvrent le même sujet",
     "title": "Préférences",
     "resetAll": "Tout réinitialiser",
     "confirm": "Confirmer ?",
