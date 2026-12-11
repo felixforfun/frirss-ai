@@ -111,6 +111,43 @@ similarities shift upward for true stories, so re-derive before the UI ships:
 5. **Repeat whenever prep changes** (boilerplate stripping, text-cap changes,
    model change — a model change invalidates the entire calibration).
 
+## Recalibration result (2026-12-11 round, labels by owner)
+
+Done per the procedure above. Sample: 47 full-text pairs from the 293-article
+cohort (`consensus-pairs-review-fulltext-2026-12-11.html`, data in
+`pairs-fulltext-2026-12-11.json`, sampling script `pair-sample-fulltext.mjs`,
+labels in `pairs-fulltext-labels-2026-12-11.json`); 46 labeled, oversampling
+cross-language (18), same-host (31), wire-flagged (11) pairs.
+
+**Verdict: `TAU_STORY = 0.79` is confirmed for full-text display grouping.**
+Non-Techmeme pairs above 0.79: 9 same-story, 1 related (0.792 — two opinion
+pieces on the same NSA/PQC news event). Same-story minimum above 0.79:
+0.7965 (moderndiplomacy ↔ FAZ Nahost liveblog, DE↔EN). tau = 0.795 would
+remove the single false positive, but that overfits one pair — average-linkage
+gates merges on the group sim, which softens single-pair noise. Keep 0.79.
+
+Further findings:
+
+- **Techmeme exclusion rule validated hard:** all 13 Techmeme-involved pairs
+  labeled *different* (max 0.8068 — two unrelated Techmeme permalink pages
+  score above the current tau on boilerplate alone).
+- **Second-level merge pass (over-split fix): REJECTED.** In the 0.70–0.79
+  band the owner labeled 11 *related* vs 0 *same-story* (non-Techmeme). A
+  merge pass at 0.72–0.75 would only create false merges: the band is where
+  news vs analysis vs liveblog angle differences live, and the owner wants
+  those kept apart. The Eisenkot "over-split" from the December run is the
+  intended taxonomy, not a bug. Ship v1 without a second pass.
+- **Liveblog caution (owner, 2026-12-11):** liveblogs cover a story as it
+  develops — they merge into the story (FAZ Nahost liveblog: same-story at
+  0.8832 and 0.7965) but their text updates continuously, so their embedding
+  drifts; they must never win canonical selection (demotion rule stands).
+- Same-host politics pairs (WELT 0.7709/0.7592, heise 0.6927) label
+  *different* — same-publisher ≠ same story; the 0.60–0.79 band remains a
+  true decision region.
+- Genre note: the one low-sim same-story label (0.6046) is a roundup piece
+  ("Torfestival in der Europa League") vs the specific match report —
+  roundups can legitimately sit far from their member stories.
+
 ## Rollout
 
 1. Ship `frirss-testing` first: prep v2 service + grouping endpoint + UI
@@ -119,6 +156,7 @@ similarities shift upward for true stories, so re-derive before the UI ships:
    rides along.
 2. Validate on the testing container for several days (origins sanity,
    canonical sanity, no provider storms — batches are small).
-3. Recalibration labels (above) → confirm or adjust tau → production.
+3. Recalibration labels → **done 2026-12-11, tau 0.79 confirmed, no
+   second-level merge** (result above) → production.
 4. Cost estimate: full-text embedding of a 300-article cohort ≈ 1.3M tokens
    ≈ **$0.013** per cohort pass (cached thereafter).
