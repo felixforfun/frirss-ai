@@ -1,0 +1,89 @@
+==== cohort ==== {"unique":293,"within48h":293}
+==== passA_clientPath ====
+origins=2 n=2 boost=0.387 [moderndiplomacy.eu, nzz.ch]
+   - Can Israel’s New Prime Minister Help Trump Advance His Middle East Agenda? [moderndiplomacy.eu]
+   - Der Machtwechsel in Israel weckt Hoffnung auf einen politischen Neuanfang [nzz.ch]
+   canonical: https://www.nzz.ch/international/der-machtwechsel-in-israel-weckt-hoffnung-auf-e
+origins=1 n=6 boost=0 [welt.de]
+   - Torfestival in der Europa League – Leverkusen und Hoffenheim auf Achtelfina [welt.de]
+   - Israels neuer Regierungschef Eisenkot kündigt Kurswechsel an [welt.de]
+   - Neue Hoffnung für die SPD – neue Gefahr für Friedrich Merz [welt.de]
+   - „Viel, viel schlimmer als vermutet“ – Siegmund beklagt Ausgrenzung [welt.de]
+   - „Lehrkräfte dürfen den Schülern nicht einfach ihre eigene Meinung aufdrücke [welt.de]
+   - Israels neuer Premier – Heiler und Hardliner [welt.de]
+   canonical: https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-i
+origins=1 n=2 boost=0 [pinboard.in]
+   - What to Make of the NSA Advisory [pinboard.in]
+   - NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect Na [pinboard.in]
+   canonical: https://words.filippo.io/nsa-advisory/
+origins=1 n=2 boost=0 [wired.com]
+   - The Real Questions About America’s Chip War With China Are Getting Lost in  [wired.com]
+   - Jensen Huang’s Classified Testimony Enrages Members of House Intel Committe [wired.com]
+   canonical: https://www.wired.com/story/jensen-huangs-classified-testimony-enrages-members-o
+==== passB_fullText ====
+origins=4 n=4 boost=0.774 [nzz.ch, slashdot.org, theregister.com, theverge.com]
+   - Nvidia won’t sell GPUs to ‘regional cloud providers’ - will ship entire sys [theregister.com]
+   - Jensen Huang verspricht Besserung und kündigt in Washington ein neues Nvidi [nzz.ch]
+   - Jensen Huang Pledges to Remake Chip Business to Prevent Smuggling [slashdot.org]
+   - Jensen Huang says Nvidia will ‘retain ownership’ of AI cloud systems to com [theverge.com]
+   canonical: https://www.nzz.ch/wirtschaft/jensen-huang-verspricht-besserung-und-kuendigt-in-
+origins=3 n=3 boost=0.613 [faz.net, moderndiplomacy.eu, nzz.ch]
+   - Can Israel’s New Prime Minister Help Trump Advance His Middle East Agenda? [moderndiplomacy.eu]
+   - Liveblog Nahost: EU-Spitze hofft nach Machtwechsel in Israel auf Neuanfang [faz.net]
+   - Der Machtwechsel in Israel weckt Hoffnung auf einen politischen Neuanfang [nzz.ch]
+   canonical: https://www.faz.net/aktuell/politik/ausland/liveblog-nahost-eu-spitze-hofft-nach
+origins=2 n=4 boost=0.387 [techmeme.com]
+   - Letter: Indian officials back away from requiring messaging apps to adopt S [techmeme.com]
+   - Rowan says it is pausing work on its Texas data center, part of a $4.2B bui [techmeme.com]
+   - At a hearing, Trump's cyber director nominee Kirsten Davies endorsed a repo [techmeme.com]
+   - Rogo, which makes AI tools for investment banks, raised a $400M Series E at [techmeme.com]
+origins=2 n=3 boost=0.387 [faz.net, welt.de]
+   - „American Pie“-Sänger Don McLean im Alter von 81 Jahren gestorben [welt.de]
+   - mit 81 Jahren: „American Pie“-Sänger Don McLean gestorben [faz.net]
+   - Er sang den Welthit „American Pie“ – US-Sänger Don McLean ist tot [welt.de]
+   canonical: https://www.welt.de/vermischtes/article6b1b1aebab5ac9bfce4cd328/don-mclean-er-sa
+origins=2 n=2 boost=0.387 [pinboard.in, slashdot.org]
+   - GitHub Sponsors took a $1,000 fee on a $1,000 donation [pinboard.in]
+   - GitHub Sponsors Bug Mistook Donations For Processing Fees For Over Two Year [slashdot.org]
+   canonical: https://hyperknot.com/blog/github-sponsors-fee-bug/
+origins=2 n=2 boost=0.387 [faz.net, welt.de]
+   - Angriff auf Autor: Rushdie-Attentäter zu weiterer Haftstrafe verurteilt [faz.net]
+   - Zehn weitere Jahre – Haftstrafe für Rushdie-Attentäter erhöht [welt.de]
+   canonical: https://www.welt.de/vermischtes/article6b1b2b78ab5ac9bfce4cd3b2/anschlag-auf-sch
+origins=2 n=2 boost=0.387 [arstechnica.com, slashdot.org]
+   - NIH Director Says 'Havana Syndrome' Research Was Manipulated [slashdot.org]
+   - NIH director says "Havana syndrome" research was manipulated, unethical [arstechnica.com]
+   canonical: https://science.slashdot.org/story/26/12/10/2322243/nih-director-says-havana-syn
+origins=2 n=2 boost=0.387 [foreignpolicy.com, theconversation.com]
+   - Will new Israeli leader Gadi Eisenkot give the stalled Gaza peace process r [theconversation.com]
+   - Gaza Remains in Limbo as Eisenkot Takes Over [foreignpolicy.com]
+   canonical: https://foreignpolicy.com/2026/12/10/eisenkot-government-israel-gaza-netanyahu/
+origins=1 n=3 boost=0 [theconversation.com]
+   - Politics with Michelle Grattan: Jim Chalmers on his budget juggle [theconversation.com]
+   - The government’s budget savings are modest. It could have done more [theconversation.com]
+   - Chalmers says $13.2 billion in net savings in budget update targets infrast [theconversation.com]
+   canonical: https://theconversation.com/the-governments-budget-savings-are-modest-it-could-h
+origins=1 n=2 boost=0 [welt.de]
+   - Israels neuer Regierungschef Eisenkot kündigt Kurswechsel an [welt.de]
+   - Israels neuer Premier – Heiler und Hardliner [welt.de]
+   canonical: https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-i
+origins=1 n=2 boost=0 [pinboard.in]
+   - What to Make of the NSA Advisory [pinboard.in]
+   - NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect Na [pinboard.in]
+   canonical: https://words.filippo.io/nsa-advisory/
+origins=1 n=2 boost=0 [pinboard.in]
+   - The internet needs new locks. Don't let the NSA pick them • Soghian.net [pinboard.in]
+   - Why restricting LLM use for cryptography research is bad [pinboard.in]
+   canonical: https://soghoian.net/blog/internet-needs-new-locks/
+origins=1 n=2 boost=0 [pinboard.in]
+   - macOS 27.3 warnings: Two steps forward and an awkward shuffle back? – Six C [pinboard.in]
+   - Daring Fireball: MacOS 27.3’s Live Activity Indicator for ‘System ＆ App Pro [pinboard.in]
+   canonical: https://daringfireball.net/2026/12/macos_27-3_live_activity_protection_override
+origins=1 n=2 boost=0 [faz.net, welt.de]
+   - Achtelfinale ganz nah – Leverkusen siegt vor lautstarken Besiktas-Fans [welt.de]
+   - 4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig au [faz.net]
+   canonical: https://www.welt.de/sport/fussball/europa-league/article6b1b2c52cb5b5040a94f4fa3
+origins=1 n=2 boost=0 [reason.com]
+   - María Corina Machado Vows To Privatize Venezuela's State Oil Company [reason.com]
+   - Could This Anti-Socialist Leader Be Venezuela's Next President? [reason.com]
+   canonical: https://reason.com/podcast/2026/12/10/could-this-anti-socialist-leader-be-venezu

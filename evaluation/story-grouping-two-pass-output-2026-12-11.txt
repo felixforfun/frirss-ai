@@ -1,0 +1,780 @@
+{
+ "cohort": {
+  "unique": 293,
+  "within48h": 293
+ },
+ "passA_clientPath": [
+  {
+   "origins": 2,
+   "publishers": [
+    "moderndiplomacy.eu",
+    "nzz.ch"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.803
+   ],
+   "members": [
+    {
+     "title": "Can Israel’s New Prime Minister Help Trump Advance His Middle East Agenda?",
+     "url": "https://moderndiplomacy.eu/2026/12/11/can-israels-new-prime-minister-help-trump-advance-his-middle-east-agenda/",
+     "publisher": "moderndiplomacy.eu",
+     "wire": false,
+     "published": "2026-12-11T05:06:04.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "Der Machtwechsel in Israel weckt Hoffnung auf einen politischen Neuanfang",
+     "url": "https://www.nzz.ch/international/der-machtwechsel-in-israel-weckt-hoffnung-auf-einen-politischen-neuanfang-ld.10089513",
+     "publisher": "nzz.ch",
+     "wire": false,
+     "published": "2026-12-11T02:26:57.000Z",
+     "textLen": 200
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.nzz.ch/international/der-machtwechsel-in-israel-weckt-hoffnung-auf-einen-politischen-neuanfang-ld.10089513",
+    "title": "Der Machtwechsel in Israel weckt Hoffnung auf einen politischen Neuanfang",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.nzz.ch/international/der-machtwechsel-in-israel-weckt-hoffnung-auf-einen-politischen-neuanfang-ld.10089513"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "welt.de"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.801,
+    0.867,
+    0.869
+   ],
+   "members": [
+    {
+     "title": "Torfestival in der Europa League – Leverkusen und Hoffenheim auf Achtelfinalkurs",
+     "url": "https://www.welt.de/sport/fussball/europa-league/video6b1b8b86cb5b5040a94f51b7/europa-league-torfestival-in-der-europa-league-leverkusen-und-hoffenheim-auf-achtelfinalkurs.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T06:02:25.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "Israels neuer Regierungschef Eisenkot kündigt Kurswechsel an",
+     "url": "https://www.welt.de/politik/ausland/video6b1b8af1cb5b5040a94f51a8/machtwechsel-in-israel-gadi-eisenkot-loest-benjamin-netanyahu-als-ministerpraesident-ab-und-kuendigt-neuen-kurs-bei-gaza-friedensplan-an.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T05:51:42.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "Neue Hoffnung für die SPD – neue Gefahr für Friedrich Merz",
+     "url": "https://www.welt.de/politik/deutschland/video6b1b8a5acb5b5040a94f5199/manuela-schwesig-will-spd-vorsitz-uebernehmen-moeglicher-linkskurs-koennte-friedrich-merz-und-die-schwarz-rote-koalition-unter-druck-setzen.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T05:47:10.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "„Viel, viel schlimmer als vermutet“ – Siegmund beklagt Ausgrenzung",
+     "url": "https://www.welt.de/politik/deutschland/video6b1b8977cb5b5040a94f5188/viel-viel-schlimmer-als-vermutet-afd-ministerpraesident-ulrich-siegmund-beklagt-ausgrenzung-bei-ministerpraesidentenkonferenz.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T05:34:28.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "„Lehrkräfte dürfen den Schülern nicht einfach ihre eigene Meinung aufdrücken“",
+     "url": "https://www.welt.de/politik/deutschland/video6b1af597d4bc975648bf507a/gedenkminute-wegen-siegmund-wahl-lehrkraefte-duerfen-den-schuelern-nicht-einfach-ihre-eigene-meinung-aufdruecken.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T05:13:18.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "Israels neuer Premier – Heiler und Hardliner",
+     "url": "https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-israels-neuer-premier-heiler-und-hardliner.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-10T23:50:29.000Z",
+     "textLen": 200
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-israels-neuer-premier-heiler-und-hardliner.html",
+    "title": "Israels neuer Premier – Heiler und Hardliner",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-israels-neuer-premier-heiler-und-hardliner.html"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "pinboard.in"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.833
+   ],
+   "members": [
+    {
+     "title": "What to Make of the NSA Advisory",
+     "url": "https://words.filippo.io/nsa-advisory/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect National Security Systems ＞ National ",
+     "url": "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 200
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://words.filippo.io/nsa-advisory/",
+    "title": "What to Make of the NSA Advisory",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://words.filippo.io/nsa-advisory/"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "wired.com"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.813
+   ],
+   "members": [
+    {
+     "title": "The Real Questions About America’s Chip War With China Are Getting Lost in the Nvidia Spectacle",
+     "url": "https://www.wired.com/story/the-nvidia-scandal-is-derailing-the-debate-over-us-chip-controls-on-china/",
+     "publisher": "wired.com",
+     "wire": false,
+     "published": "2026-12-11T00:00:13.000Z",
+     "textLen": 200
+    },
+    {
+     "title": "Jensen Huang’s Classified Testimony Enrages Members of House Intel Committee",
+     "url": "https://www.wired.com/story/jensen-huangs-classified-testimony-enrages-members-of-house-intel-committee/",
+     "publisher": "wired.com",
+     "wire": false,
+     "published": "2026-12-10T23:21:20.000Z",
+     "textLen": 200
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.wired.com/story/jensen-huangs-classified-testimony-enrages-members-of-house-intel-committee/",
+    "title": "Jensen Huang’s Classified Testimony Enrages Members of House Intel Committee",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.wired.com/story/jensen-huangs-classified-testimony-enrages-members-of-house-intel-committee/"
+  }
+ ],
+ "passB_fullText": [
+  {
+   "origins": 4,
+   "publishers": [
+    "nzz.ch",
+    "slashdot.org",
+    "theregister.com",
+    "theverge.com"
+   ],
+   "boost": 0.774,
+   "sims": [
+    0,
+    0.826,
+    0.836,
+    0.887
+   ],
+   "members": [
+    {
+     "title": "Nvidia won’t sell GPUs to ‘regional cloud providers’ - will ship entire systems it owns instead",
+     "url": "https://www.theregister.com/systems/2026/12/11/nvidia-wont-sell-gpus-to-regional-cloud-providers-will-ship-entire-systems-it-owns-instead/5315995",
+     "publisher": "theregister.com",
+     "wire": false,
+     "published": "2026-12-11T03:57:07.000Z",
+     "textLen": 4639
+    },
+    {
+     "title": "Jensen Huang verspricht Besserung und kündigt in Washington ein neues Nvidia-Geschäftsmodell an",
+     "url": "https://www.nzz.ch/wirtschaft/jensen-huang-verspricht-besserung-und-kuendigt-in-washington-ein-neues-nvidia-geschaeftsmodell-an-ld.10089321",
+     "publisher": "nzz.ch",
+     "wire": false,
+     "published": "2026-12-11T00:19:05.000Z",
+     "textLen": 10073
+    },
+    {
+     "title": "Jensen Huang Pledges to Remake Chip Business to Prevent Smuggling",
+     "url": "https://yro.slashdot.org/story/26/12/10/2333224/jensen-huang-pledges-to-remake-chip-business-to-prevent-smuggling?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed",
+     "publisher": "slashdot.org",
+     "wire": false,
+     "published": "2026-12-11T00:00:00.000Z",
+     "textLen": 5416
+    },
+    {
+     "title": "Jensen Huang says Nvidia will ‘retain ownership’ of AI cloud systems to combat chip smuggling",
+     "url": "https://www.theverge.com/tech/1054033/jensen-huang-nvidia-house-intelligence-hearing",
+     "publisher": "theverge.com",
+     "wire": false,
+     "published": "2026-12-10T21:28:16.000Z",
+     "textLen": 8650
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.nzz.ch/wirtschaft/jensen-huang-verspricht-besserung-und-kuendigt-in-washington-ein-neues-nvidia-geschaeftsmodell-an-ld.10089321",
+    "title": "Jensen Huang verspricht Besserung und kündigt in Washington ein neues Nvidia-Geschäftsmodell an",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.theverge.com/tech/1054033/jensen-huang-nvidia-house-intelligence-hearing"
+  },
+  {
+   "origins": 3,
+   "publishers": [
+    "faz.net",
+    "moderndiplomacy.eu",
+    "nzz.ch"
+   ],
+   "boost": 0.613,
+   "sims": [
+    0,
+    0.797,
+    0.831
+   ],
+   "members": [
+    {
+     "title": "Can Israel’s New Prime Minister Help Trump Advance His Middle East Agenda?",
+     "url": "https://moderndiplomacy.eu/2026/12/11/can-israels-new-prime-minister-help-trump-advance-his-middle-east-agenda/",
+     "publisher": "moderndiplomacy.eu",
+     "wire": false,
+     "published": "2026-12-11T05:06:04.000Z",
+     "textLen": 7807
+    },
+    {
+     "title": "Liveblog Nahost: EU-Spitze hofft nach Machtwechsel in Israel auf Neuanfang",
+     "url": "https://www.faz.net/aktuell/politik/ausland/liveblog-nahost-eu-spitze-hofft-nach-machtwechsel-in-israel-auf-neuanfang-faz-200583539.html",
+     "publisher": "faz.net",
+     "wire": false,
+     "published": "2026-12-11T03:22:00.000Z",
+     "textLen": 29617
+    },
+    {
+     "title": "Der Machtwechsel in Israel weckt Hoffnung auf einen politischen Neuanfang",
+     "url": "https://www.nzz.ch/international/der-machtwechsel-in-israel-weckt-hoffnung-auf-einen-politischen-neuanfang-ld.10089513",
+     "publisher": "nzz.ch",
+     "wire": false,
+     "published": "2026-12-11T02:26:57.000Z",
+     "textLen": 10092
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.faz.net/aktuell/politik/ausland/liveblog-nahost-eu-spitze-hofft-nach-machtwechsel-in-israel-auf-neuanfang-faz-200583539.html",
+    "title": "Liveblog Nahost: EU-Spitze hofft nach Machtwechsel in Israel auf Neuanfang",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.nzz.ch/international/der-machtwechsel-in-israel-weckt-hoffnung-auf-einen-politischen-neuanfang-ld.10089513"
+  },
+  {
+   "origins": 2,
+   "publishers": [
+    "techmeme.com"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.802,
+    0.807,
+    0.787
+   ],
+   "members": [
+    {
+     "title": "Letter: Indian officials back away from requiring messaging apps to adopt SIM binding, urging them to roll out",
+     "url": "https://www.techmeme.com/261210/p56#a261210p56",
+     "publisher": "techmeme.com",
+     "wire": true,
+     "published": "2026-12-11T03:40:00.000Z",
+     "textLen": 6638
+    },
+    {
+     "title": "Rowan says it is pausing work on its Texas data center, part of a $4.2B buildout leased to a major US tech fir",
+     "url": "https://www.techmeme.com/261210/p55#a261210p55",
+     "publisher": "techmeme.com",
+     "wire": false,
+     "published": "2026-12-11T02:45:01.000Z",
+     "textLen": 6638
+    },
+    {
+     "title": "At a hearing, Trump's cyber director nominee Kirsten Davies endorsed a reporting requirement for rogue AI inci",
+     "url": "https://www.techmeme.com/261210/p51#a261210p51",
+     "publisher": "techmeme.com",
+     "wire": false,
+     "published": "2026-12-10T22:40:02.000Z",
+     "textLen": 6638
+    },
+    {
+     "title": "Rogo, which makes AI tools for investment banks, raised a $400M Series E at a $3.75B valuation, says annual re",
+     "url": "https://www.techmeme.com/261210/p50#a261210p50",
+     "publisher": "techmeme.com",
+     "wire": false,
+     "published": "2026-12-10T22:10:00.000Z",
+     "textLen": 6638
+    }
+   ],
+   "canonicalDemo": null,
+   "canonicalEarliest": "https://www.techmeme.com/261210/p50#a261210p50"
+  },
+  {
+   "origins": 2,
+   "publishers": [
+    "faz.net",
+    "welt.de"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.831,
+    0.827
+   ],
+   "members": [
+    {
+     "title": "„American Pie“-Sänger Don McLean im Alter von 81 Jahren gestorben",
+     "url": "https://www.welt.de/vermischtes/video6b1b8c0ecb5b5040a94f51c8/herzstillstand-american-pie-saenger-don-mclean-im-alter-von-81-jahren-gestorben.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T05:58:15.000Z",
+     "textLen": 2232
+    },
+    {
+     "title": "mit 81 Jahren: „American Pie“-Sänger Don McLean gestorben",
+     "url": "https://www.faz.net/aktuell/feuilleton/musik-und-buehne/american-pie-saenger-don-mclean-gestorben-201765406.html",
+     "publisher": "faz.net",
+     "wire": true,
+     "published": "2026-12-10T22:14:24.000Z",
+     "textLen": 1671
+    },
+    {
+     "title": "Er sang den Welthit „American Pie“ – US-Sänger Don McLean ist tot",
+     "url": "https://www.welt.de/vermischtes/article6b1b1aebab5ac9bfce4cd328/don-mclean-er-sang-den-welthit-american-pie-us-saenger-ist-tot.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-10T21:35:54.000Z",
+     "textLen": 5860
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.welt.de/vermischtes/article6b1b1aebab5ac9bfce4cd328/don-mclean-er-sang-den-welthit-american-pie-us-saenger-ist-tot.html",
+    "title": "Er sang den Welthit „American Pie“ – US-Sänger Don McLean ist tot",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.welt.de/vermischtes/article6b1b1aebab5ac9bfce4cd328/don-mclean-er-sang-den-welthit-american-pie-us-saenger-ist-tot.html"
+  },
+  {
+   "origins": 2,
+   "publishers": [
+    "pinboard.in",
+    "slashdot.org"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.842
+   ],
+   "members": [
+    {
+     "title": "GitHub Sponsors took a $1,000 fee on a $1,000 donation",
+     "url": "https://hyperknot.com/blog/github-sponsors-fee-bug/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 8228
+    },
+    {
+     "title": "GitHub Sponsors Bug Mistook Donations For Processing Fees For Over Two Years",
+     "url": "https://news.slashdot.org/story/26/12/10/2138228/github-sponsors-bug-mistook-donations-for-processing-fees-for-over-two-years?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed",
+     "publisher": "slashdot.org",
+     "wire": false,
+     "published": "2026-12-10T23:00:00.000Z",
+     "textLen": 5013
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://hyperknot.com/blog/github-sponsors-fee-bug/",
+    "title": "GitHub Sponsors took a $1,000 fee on a $1,000 donation",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://news.slashdot.org/story/26/12/10/2138228/github-sponsors-bug-mistook-donations-for-processing-fees-for-over-two-years?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed"
+  },
+  {
+   "origins": 2,
+   "publishers": [
+    "faz.net",
+    "welt.de"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.871
+   ],
+   "members": [
+    {
+     "title": "Angriff auf Autor: Rushdie-Attentäter zu weiterer Haftstrafe verurteilt",
+     "url": "https://www.faz.net/aktuell/gesellschaft/kriminalitaet/angriff-auf-salman-rushdie-attentaeter-zu-30-jahren-wegen-terrorismus-verurteilt-accg-201765583.html",
+     "publisher": "faz.net",
+     "wire": false,
+     "published": "2026-12-11T03:30:25.000Z",
+     "textLen": 2292
+    },
+    {
+     "title": "Zehn weitere Jahre – Haftstrafe für Rushdie-Attentäter erhöht",
+     "url": "https://www.welt.de/vermischtes/article6b1b2b78ab5ac9bfce4cd3b2/anschlag-auf-schriftsteller-zehn-weitere-jahre-haftstrafe-fuer-rushdie-attentaeter-erhoeht.html",
+     "publisher": "welt.de",
+     "wire": true,
+     "published": "2026-12-11T00:37:16.000Z",
+     "textLen": 7625
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.welt.de/vermischtes/article6b1b2b78ab5ac9bfce4cd3b2/anschlag-auf-schriftsteller-zehn-weitere-jahre-haftstrafe-fuer-rushdie-attentaeter-erhoeht.html",
+    "title": "Zehn weitere Jahre – Haftstrafe für Rushdie-Attentäter erhöht",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.welt.de/vermischtes/article6b1b2b78ab5ac9bfce4cd3b2/anschlag-auf-schriftsteller-zehn-weitere-jahre-haftstrafe-fuer-rushdie-attentaeter-erhoeht.html"
+  },
+  {
+   "origins": 2,
+   "publishers": [
+    "arstechnica.com",
+    "slashdot.org"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.883
+   ],
+   "members": [
+    {
+     "title": "NIH Director Says 'Havana Syndrome' Research Was Manipulated",
+     "url": "https://science.slashdot.org/story/26/12/10/2322243/nih-director-says-havana-syndrome-research-was-manipulated?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed",
+     "publisher": "slashdot.org",
+     "wire": false,
+     "published": "2026-12-11T03:30:00.000Z",
+     "textLen": 5093
+    },
+    {
+     "title": "NIH director says \"Havana syndrome\" research was manipulated, unethical",
+     "url": "https://arstechnica.com/health/2026/12/nih-director-says-havana-syndrome-research-was-manipulated-unethical/",
+     "publisher": "arstechnica.com",
+     "wire": false,
+     "published": "2026-12-10T22:31:22.000Z",
+     "textLen": 3329
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://science.slashdot.org/story/26/12/10/2322243/nih-director-says-havana-syndrome-research-was-manipulated?utm_source=rss1.0mainlinkanon&amp;utm_medium=feed",
+    "title": "NIH Director Says 'Havana Syndrome' Research Was Manipulated",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://arstechnica.com/health/2026/12/nih-director-says-havana-syndrome-research-was-manipulated-unethical/"
+  },
+  {
+   "origins": 2,
+   "publishers": [
+    "foreignpolicy.com",
+    "theconversation.com"
+   ],
+   "boost": 0.387,
+   "sims": [
+    0,
+    0.833
+   ],
+   "members": [
+    {
+     "title": "Will new Israeli leader Gadi Eisenkot give the stalled Gaza peace process renewed life?",
+     "url": "https://theconversation.com/will-new-israeli-leader-gadi-eisenkot-give-the-stalled-gaza-peace-process-renewed-life-298361",
+     "publisher": "theconversation.com",
+     "wire": false,
+     "published": "2026-12-10T23:00:59.000Z",
+     "textLen": 10077
+    },
+    {
+     "title": "Gaza Remains in Limbo as Eisenkot Takes Over",
+     "url": "https://foreignpolicy.com/2026/12/10/eisenkot-government-israel-gaza-netanyahu/",
+     "publisher": "foreignpolicy.com",
+     "wire": false,
+     "published": "2026-12-10T22:09:26.000Z",
+     "textLen": 14796
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://foreignpolicy.com/2026/12/10/eisenkot-government-israel-gaza-netanyahu/",
+    "title": "Gaza Remains in Limbo as Eisenkot Takes Over",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://foreignpolicy.com/2026/12/10/eisenkot-government-israel-gaza-netanyahu/"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "theconversation.com"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.827,
+    0.817
+   ],
+   "members": [
+    {
+     "title": "Politics with Michelle Grattan: Jim Chalmers on his budget juggle",
+     "url": "https://theconversation.com/politics-with-michelle-grattan-jim-chalmers-on-his-budget-juggle-298969",
+     "publisher": "theconversation.com",
+     "wire": false,
+     "published": "2026-12-11T04:23:31.000Z",
+     "textLen": 5085
+    },
+    {
+     "title": "The government’s budget savings are modest. It could have done more",
+     "url": "https://theconversation.com/the-governments-budget-savings-are-modest-it-could-have-done-more-298714",
+     "publisher": "theconversation.com",
+     "wire": false,
+     "published": "2026-12-11T01:15:50.000Z",
+     "textLen": 8957
+    },
+    {
+     "title": "Chalmers says $13.2 billion in net savings in budget update targets infrastructure, home batteries and NDIS",
+     "url": "https://theconversation.com/chalmers-says-13-2-billion-in-net-savings-in-budget-update-targets-infrastructure-home-batteries-and-ndis-298504",
+     "publisher": "theconversation.com",
+     "wire": false,
+     "published": "2026-12-10T21:37:01.000Z",
+     "textLen": 3170
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://theconversation.com/the-governments-budget-savings-are-modest-it-could-have-done-more-298714",
+    "title": "The government’s budget savings are modest. It could have done more",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://theconversation.com/chalmers-says-13-2-billion-in-net-savings-in-budget-update-targets-infrastructure-home-batteries-and-ndis-298504"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "welt.de"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.887
+   ],
+   "members": [
+    {
+     "title": "Israels neuer Regierungschef Eisenkot kündigt Kurswechsel an",
+     "url": "https://www.welt.de/politik/ausland/video6b1b8af1cb5b5040a94f51a8/machtwechsel-in-israel-gadi-eisenkot-loest-benjamin-netanyahu-als-ministerpraesident-ab-und-kuendigt-neuen-kurs-bei-gaza-friedensplan-an.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-11T05:51:42.000Z",
+     "textLen": 2333
+    },
+    {
+     "title": "Israels neuer Premier – Heiler und Hardliner",
+     "url": "https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-israels-neuer-premier-heiler-und-hardliner.html",
+     "publisher": "welt.de",
+     "wire": false,
+     "published": "2026-12-10T23:50:29.000Z",
+     "textLen": 6230
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-israels-neuer-premier-heiler-und-hardliner.html",
+    "title": "Israels neuer Premier – Heiler und Hardliner",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.welt.de/politik/ausland/plus6b1b30f8cb5b5040a94f4fba/gadi-eisenkot-israels-neuer-premier-heiler-und-hardliner.html"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "pinboard.in"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.827
+   ],
+   "members": [
+    {
+     "title": "What to Make of the NSA Advisory",
+     "url": "https://words.filippo.io/nsa-advisory/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 9178
+    },
+    {
+     "title": "NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect National Security Systems ＞ National ",
+     "url": "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 4708
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://words.filippo.io/nsa-advisory/",
+    "title": "What to Make of the NSA Advisory",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://words.filippo.io/nsa-advisory/"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "pinboard.in"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.792
+   ],
+   "members": [
+    {
+     "title": "The internet needs new locks. Don't let the NSA pick them • Soghian.net",
+     "url": "https://soghoian.net/blog/internet-needs-new-locks/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 31922
+    },
+    {
+     "title": "Why restricting LLM use for cryptography research is bad",
+     "url": "https://web.eecs.umich.edu/~paulgrub/essay.html",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 27813
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://soghoian.net/blog/internet-needs-new-locks/",
+    "title": "The internet needs new locks. Don't let the NSA pick them • Soghian.net",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://soghoian.net/blog/internet-needs-new-locks/"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "pinboard.in"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.853
+   ],
+   "members": [
+    {
+     "title": "macOS 27.3 warnings: Two steps forward and an awkward shuffle back? – Six Colors",
+     "url": "https://sixcolors.com/link/2026/12/macos-27-3-warnings-two-steps-forward-and-an-awkward-shuffle-back/",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 3401
+    },
+    {
+     "title": "Daring Fireball: MacOS 27.3’s Live Activity Indicator for ‘System ＆ App Protection Override’",
+     "url": "https://daringfireball.net/2026/12/macos_27-3_live_activity_protection_override",
+     "publisher": "pinboard.in",
+     "wire": false,
+     "published": "2026-12-11T05:47:02.000Z",
+     "textLen": 10857
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://daringfireball.net/2026/12/macos_27-3_live_activity_protection_override",
+    "title": "Daring Fireball: MacOS 27.3’s Live Activity Indicator for ‘System ＆ App Protection Override’",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://sixcolors.com/link/2026/12/macos-27-3-warnings-two-steps-forward-and-an-awkward-shuffle-back/"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "faz.net",
+    "welt.de"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.9
+   ],
+   "members": [
+    {
+     "title": "Achtelfinale ganz nah – Leverkusen siegt vor lautstarken Besiktas-Fans",
+     "url": "https://www.welt.de/sport/fussball/europa-league/article6b1b2c52cb5b5040a94f4fa3/gruppenphase-achtelfinale-ganz-nah-leverkusen-siegt-vor-lautstarken-besiktas-fans.html",
+     "publisher": "welt.de",
+     "wire": true,
+     "published": "2026-12-10T23:04:06.000Z",
+     "textLen": 10955
+    },
+    {
+     "title": "4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf",
+     "url": "https://www.faz.net/aktuell/sport/fussball/bayer-04-leverkusen-besiegt-besiktas-istanbul-in-europa-league-4-0-201210597.html",
+     "publisher": "faz.net",
+     "wire": true,
+     "published": "2026-12-10T22:15:57.000Z",
+     "textLen": 7726
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://www.welt.de/sport/fussball/europa-league/article6b1b2c52cb5b5040a94f4fa3/gruppenphase-achtelfinale-ganz-nah-leverkusen-siegt-vor-lautstarken-besiktas-fans.html",
+    "title": "Achtelfinale ganz nah – Leverkusen siegt vor lautstarken Besiktas-Fans",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://www.faz.net/aktuell/sport/fussball/bayer-04-leverkusen-besiegt-besiktas-istanbul-in-europa-league-4-0-201210597.html"
+  },
+  {
+   "origins": 1,
+   "publishers": [
+    "reason.com"
+   ],
+   "boost": 0,
+   "sims": [
+    0,
+    0.876
+   ],
+   "members": [
+    {
+     "title": "María Corina Machado Vows To Privatize Venezuela's State Oil Company",
+     "url": "https://reason.com/2026/12/10/maria-corina-machado-vows-to-privatize-venezuelas-state-oil-company/",
+     "publisher": "reason.com",
+     "wire": false,
+     "published": "2026-12-10T22:15:52.000Z",
+     "textLen": 9724
+    },
+    {
+     "title": "Could This Anti-Socialist Leader Be Venezuela's Next President?",
+     "url": "https://reason.com/podcast/2026/12/10/could-this-anti-socialist-leader-be-venezuelas-next-president/",
+     "publisher": "reason.com",
+     "wire": false,
+     "published": "2026-12-10T21:55:51.000Z",
+     "textLen": 22309
+    }
+   ],
+   "canonicalDemo": {
+    "url": "https://reason.com/podcast/2026/12/10/could-this-anti-socialist-leader-be-venezuelas-next-president/",
+    "title": "Could This Anti-Socialist Leader Be Venezuela's Next President?",
+    "why": "longest substantive text, techmeme excluded"
+   },
+   "canonicalEarliest": "https://reason.com/podcast/2026/12/10/could-this-anti-socialist-leader-be-venezuelas-next-president/"
+  }
+ ]
+}
