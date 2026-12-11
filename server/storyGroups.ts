@@ -301,7 +301,7 @@ export async function computeStoryGroups(articles: StoryArticle[]): Promise<Stor
   const jobs = clustered.map((meta) => {
     const article = articles.find((candidate) => candidate.url === meta.url)!;
     const text = embeddingText(article.title, article.content);
-    return { meta, key: embeddingCacheKey(provider.model, text) };
+    return { meta, text, key: embeddingCacheKey(provider.model, text) };
   });
 
   const vectorByKey = new Map<string, number[]>();

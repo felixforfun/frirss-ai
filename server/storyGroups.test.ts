@@ -66,7 +66,7 @@ function article(overrides: Partial<StoryArticle> = {}): StoryArticle {
   };
 }
 
-function vectorFor(title: string, content: string, vector: number[]): number[] {
+function vectorFor(title: string, content: string, vector: number[]): void {
   const key = embeddingCacheKey(model, embeddingText(title, content));
   vectorsByKey[key] = vector;
 }
