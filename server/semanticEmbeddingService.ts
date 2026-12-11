@@ -62,18 +62,23 @@ function semanticIdentity(providerId: string, model: string, key: string): strin
  * through. Bounded and resumable: at most `maxEmbeds` provider lookups per
  * call; jobs beyond that are returned as `notAttempted` so the caller re-asks.
  * Concurrent requests share one in-flight embedding per cache key.
+ * `prepVersion` selects the preprocessing generation the vectors belong to
+ * (ranking texts: the global SEMANTIC_PREP_VERSION; story-grouping full-text
+ * prep passes its own SEMANTIC_STORY_PREP_VERSION). Rows are keyed by
+ * (provider, model, prep_version, cache_key), so generations never mix.
  */
 export async function semanticEmbeddingsFor(
   provider: EmbeddingProvider,
   jobs: Array<{ key: string; text: string }>,
   maxEmbeds: number,
+  prepVersion: number = SEMANTIC_PREP_VERSION,
 ): Promise<{ vectors: Array<{ key: string; vector: number[] }>; notAttempted: Set<string>; failures: number }> {
   const vectors: Array<{ key: string; vector: number[] }> = [];
   const uncached: Array<{ key: string; text: string }> = [];
   const read = db.prepare(`SELECT vector_json FROM semantic_embedding_cache
     WHERE provider = ? AND model = ? AND prep_version = ? AND cache_key = ?`);
   for (const job of jobs) {
-    const row = read.get(provider.id, provider.model, SEMANTIC_PREP_VERSION, job.key) as { vector_json: string } | undefined;
+    const row = read.get(provider.id, provider.model, prepVersion, job.key) as { vector_json: string } | undefined;
     if (row) {
       try {
         const vector = JSON.parse(row.vector_json) as unknown;
@@ -129,7 +134,7 @@ export async function semanticEmbeddingsFor(
   for (const entry of settled) {
     if (!entry.vector) { failures++; continue; }
     const normalized = unit(entry.vector);
-    write.run(entry.key, provider.id, provider.model, SEMANTIC_PREP_VERSION, JSON.stringify(normalized));
+    write.run(entry.key, provider.id, provider.model, prepVersion, JSON.stringify(normalized));
     vectors.push({ key: entry.key, vector: normalized });
   }
   return { vectors, notAttempted, failures };

@@ -43,6 +43,19 @@ export interface Article {
   labels: string[];
   /** Catégories hors état/label */
   tags: string[];
+  /**
+   * Story grouping (server full-text clustering): present only on the
+   * canonical article of a displayed story. Non-canonical members are
+   * collapsed into this row; `members` carries the hydrated articles so
+   * the fold-out can render them.
+   */
+  story?: {
+    clusterId: string;
+    members: Article[];
+    origins: number;
+    publishers: string[];
+    wire: boolean;
+  };
 }
 
 // ── Abonnements / flux ───────────────────────────────────────────────

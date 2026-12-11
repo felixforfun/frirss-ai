@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type DragEvent as ReactDragEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useFeedStore, READ_LATER_LABEL, isCategoryStreamId } from '../../stores/feedStore';
@@ -51,7 +51,7 @@ import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
 } from '../../lib/intelligenceRanking';
-import { getCoverage, getExternalSignals, getSemanticScores, type CoverageEntry, type ExternalSignalArticle, type ExternalSignalsV2 } from '../../api/intelligence';
+import { getCoverage, getExternalSignals, getSemanticScores, getStoryGroups, type CoverageEntry, type ExternalSignalArticle, type ExternalSignalsV2, type StoryGroup, type StoryGroupsResponse } from '../../api/intelligence';
 import {
   acquisitionKey, cohortKey as evidenceCohortKey, coverageCounts, mergeEvidence, missingPairs, timedEvidenceFromStates,
   type TimedEvidenceByUrl,
@@ -115,6 +115,11 @@ export default function ArticleList() {
   const boostedFeeds = useUiStore((s) => s.boostedFeeds);
   const [externalEvidence, setExternalEvidence] = useState<TimedEvidenceByUrl>({});
   const [articleCoverage, setArticleCoverage] = useState<Record<string, CoverageEntry>>({});
+  // Story grouping (full-text server clustering): one row per story in the
+  // Interesting view. `expandedStories` is keyed by content-hashed cluster
+  // ids, which are stable across refetches with the same members.
+  const [storyGroups, setStoryGroups] = useState<StoryGroupsResponse | null>(null);
+  const [expandedStories, setExpandedStories] = useState<Set<string>>(() => new Set());
   const [semanticScores, setSemanticScores] = useState<SemanticScoresByUrl>({});
 
   const {
@@ -979,6 +984,7 @@ export default function ArticleList() {
       if (evidenceRef.current && Object.keys(evidenceRef.current).length) {
         applyEvidence.current(() => ({}));
         setArticleCoverage((current) => Object.keys(current).length ? {} : current);
+        setStoryGroups(null);
         useDiscoveryCoverageStore.getState().clear();
       }
       lastCohortRef.current = '';
@@ -988,6 +994,7 @@ export default function ArticleList() {
     if (lastCohortRef.current && lastCohortRef.current !== interestingCohortKey) {
       applyEvidence.current(() => ({}));
       setArticleCoverage({});
+      setStoryGroups(null);
     }
     lastCohortRef.current = interestingCohortKey;
 
@@ -997,12 +1004,20 @@ export default function ArticleList() {
     acquisitionControllerRef.current?.abort();
     acquisitionControllerRef.current = controller;
     window.clearTimeout(pollTimerRef.current);
+    // Whether the last story-groups response still had pending vectors;
+    // drives the poll below (set false until a response says otherwise).
+    let storyMissing = false;
 
     const request = async (attempt: number, startedAt: number): Promise<void> => {
       if (controller.signal.aborted || evidenceRunRef.current !== run) return;
       const candidates = missingPairs(latestArticlesRef.current.slice(0, ACQUISITION_CAP), externalSignalSources, evidenceRef.current, Date.now());
       const consensusWanted = externalSignalSources.includes('consensus');
-      if (!candidates.length && attempt > 0) return;
+      // Story grouping runs over the WHOLE pool, not the evidence-missing
+      // subset: grouping needs every article even when its signals are
+      // already measured. Full-text vectors embed in token-capped waves, so
+      // the server reports `missing` and the poll below keeps asking until
+      // the pool is fully embedded (then it stays cached for a year).
+      if (!candidates.length && attempt > 0 && !storyMissing) return;
       const byUrl = new Map(latestArticlesRef.current.map((article) => [article.url, article]));
       const toSignalRequest = ({ url, title, summary, content, published }: Article): ExternalSignalArticle => ({
         url, title, summary, content, published: published || undefined,
@@ -1012,17 +1027,33 @@ export default function ArticleList() {
         publisher: publisherByFeedRef.current.get(byUrl.get(url)?.sourceId ?? '') ?? '',
         published: byUrl.get(url)?.published ?? 0,
       });
+      const toStoryRequest = (article: Article) => ({
+        url: article.url,
+        canonicalUrl: article.canonicalUrl || undefined,
+        title: article.title,
+        content: article.content,
+        publisher: publisherByFeedRef.current.get(article.sourceId) ?? '',
+        published: article.published,
+      });
+      const storyPool = latestArticlesRef.current.slice(0, ACQUISITION_CAP);
       try {
-        const [signals, coverage] = await Promise.all([
+        const [signals, coverage, story] = await Promise.all([
           candidates.length
             ? getExternalSignals(candidates.map(toSignalRequest), externalSignalSources, controller.signal)
             : Promise.resolve(null),
           consensusWanted
             ? getCoverage(candidates.map(toCoverageRequest), controller.signal).catch(() => null)
             : Promise.resolve(null),
+          storyPool.length
+            ? getStoryGroups(storyPool.map(toStoryRequest), controller.signal).catch(() => null)
+            : Promise.resolve(null),
         ]);
         if (controller.signal.aborted || evidenceRunRef.current !== run) return;
         const fetchedAt = Date.now();
+        if (story) {
+          storyMissing = story.missing.length > 0;
+          setStoryGroups(story);
+        }
         if (signals) {
           // The server may still be a v1 image (rolling swap): convert legacy
           // slots; otherwise contract v2 states arrive directly.
@@ -1055,7 +1086,7 @@ export default function ArticleList() {
           useDiscoveryCoverageStore.getState().set(counts.measured, counts.candidates);
         }
         const pending = signals?.pending ?? [];
-        if (pending.length && Date.now() - startedAt < EXTERNAL_POLL_TOTAL_MS) {
+        if ((pending.length || storyMissing) && Date.now() - startedAt < EXTERNAL_POLL_TOTAL_MS) {
           const delay = EXTERNAL_POLL_DELAYS_MS[Math.min(attempt, EXTERNAL_POLL_DELAYS_MS.length - 1)];
           pollTimerRef.current = window.setTimeout(() => { void request(attempt + 1, startedAt); }, delay);
         }
@@ -1217,8 +1248,48 @@ export default function ArticleList() {
         ? [...ordered.filter((article) => keywordIds.has(article.id)), ...boosted, ...rest]
         : [...boosted, ...rest];
     }
+    // Story grouping (server full-text clustering): the non-canonical
+    // members of a returned story collapse into ONE row, placed at the
+    // position of the story's best-ranked member. The row shows the
+    // server-picked canonical article (wire preferred, liveblogs and
+    // Techmeme demoted, fullest text wins); the ×N chip folds out the
+    // other coverage. Same-publisher clusters never reach the client
+    // (display contract: ≥ 2 editorial origins), so a WELT video page
+    // pair stays two rows.
+    if (storyGroups?.groups.length) {
+      const groupByMemberUrl = new Map<string, StoryGroup>();
+      for (const group of storyGroups.groups) {
+        for (const url of group.members) groupByMemberUrl.set(url, group);
+      }
+      if (groupByMemberUrl.size) {
+        const articleByUrl = new Map(ordered.map((article) => [article.url, article]));
+        const emitted = new Set<string>();
+        const collapsed: Article[] = [];
+        for (const article of ordered) {
+          const group = groupByMemberUrl.get(article.url);
+          if (!group) { collapsed.push(article); continue; }
+          if (emitted.has(group.clusterId)) continue;
+          emitted.add(group.clusterId);
+          const canonical = articleByUrl.get(group.canonical) ?? article;
+          const members = group.members
+            .map((url) => articleByUrl.get(url))
+            .filter((member): member is Article => !!member);
+          collapsed.push({
+            ...canonical,
+            story: {
+              clusterId: group.clusterId,
+              members,
+              origins: group.origins,
+              publishers: group.publishers,
+              wire: group.wire,
+            },
+          });
+        }
+        return collapsed;
+      }
+    }
     return ordered;
-  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds]);
+  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds, storyGroups]);
   // Keyword → article id, for the badge on pinned rows. Every matched article
   // sits in the pinned group by construction, so the map only needs the ranked order.
   const pinnedKeywordById = useMemo(() => {
@@ -1821,27 +1892,48 @@ export default function ArticleList() {
                         openArticleAtSource(article, selectArticleAtSource);
                       }}
                       onOpenMenu={(point) => setArticleMenu({ articleId: article.id, view: currentView, ...point })}
+                      storyExpanded={expandedStories.has(article.story?.clusterId ?? '')}
+                      onToggleStory={(clusterId) => setExpandedStories((current) => {
+                        const next = new Set(current);
+                        if (next.has(clusterId)) next.delete(clusterId); else next.add(clusterId);
+                        return next;
+                      })}
+                      onOpenMember={(member) => openArticle(member)}
                     />
                   );
+                  // The fold-out is a SIBLING of the swipe wrapper: a
+                  // horizontal drag on a member row must not slide the
+                  // canonical row's gestures.
+                  const storyMembers = article.story && expandedStories.has(article.story.clusterId)
+                    ? (
+                      <StoryMemberList
+                        story={article.story}
+                        canonicalId={article.id}
+                        onOpenMember={openArticle}
+                      />
+                    )
+                    : null;
 
                   if (!isDesktop) {
                     const isReadLater = article.labels?.includes(READ_LATER_LABEL);
                     return (
-                      <SwipeableArticleRow
-                        key={article.id}
-                        onSwipeLeft={() => toggleRead(article)}
-                        onSwipeRight={() => toggleReadLater(article)}
-                        swipeLeftLabel={article.read ? t('swipe.unread') : t('swipe.read')}
-                        swipeLeftColor={article.read ? '#3b82f6' : '#10b981'}
-                        swipeRightLabel={isReadLater ? t('swipe.removeReadLater') : t('swipe.readLater')}
-                        swipeRightColor="var(--readlater-color)"
-                      >
-                        {row}
-                      </SwipeableArticleRow>
+                      <Fragment key={article.id}>
+                        <SwipeableArticleRow
+                          onSwipeLeft={() => toggleRead(article)}
+                          onSwipeRight={() => toggleReadLater(article)}
+                          swipeLeftLabel={article.read ? t('swipe.unread') : t('swipe.read')}
+                          swipeLeftColor={article.read ? '#3b82f6' : '#10b981'}
+                          swipeRightLabel={isReadLater ? t('swipe.removeReadLater') : t('swipe.readLater')}
+                          swipeRightColor="var(--readlater-color)"
+                        >
+                          {row}
+                        </SwipeableArticleRow>
+                        {storyMembers}
+                      </Fragment>
                     );
                   }
 
-                  return <div key={article.id}>{row}</div>;
+                  return <Fragment key={article.id}><div>{row}</div>{storyMembers}</Fragment>;
                 })
               )}
             </div>
@@ -2215,6 +2307,11 @@ interface ArticleRowProps {
   /** Mot-clé prioritaire (préférences) qui a épinglé cet article en tête de la vue Intéressant. */
   pinnedKeyword?: string;
   onSelect: () => void;
+  /** Story grouping: toggle the fold-out with the story's other coverage. */
+  storyExpanded?: boolean;
+  onToggleStory?: (clusterId: string) => void;
+  /** Open one of the story's member articles (fold-out rows, chips). */
+  onOpenMember?: (member: Article) => void;
   onToggleStar: (e: ReactMouseEvent) => void;
   onToggleRead: (e: ReactMouseEvent) => void;
   onToggleReadLater: (e: ReactMouseEvent) => void;
@@ -2230,7 +2327,7 @@ interface ArticleRowProps {
  * tenaient qu'à travers la carte de la vue grille. `ArticleList` reste
  * l'unique consommateur applicatif.
  */
-export function ArticleRow({ article, viewMode, showSource, rowActions, showVoting = true, wrapTitles, favicon, staggerIndex, active, searchTerms, pinnedKeyword, onSelect, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu }: ArticleRowProps) {
+export function ArticleRow({ article, viewMode, showSource, rowActions, showVoting = true, wrapTitles, favicon, staggerIndex, active, searchTerms, pinnedKeyword, onSelect, storyExpanded, onToggleStory, onOpenMember, onToggleStar, onToggleRead, onToggleReadLater, onOpenSource, onOpenMenu }: ArticleRowProps) {
   const { t } = useTranslation();
   const gestures = useArticleMenuGestures(onOpenMenu, onOpenSource);
   const isReadLater = article.labels?.includes(READ_LATER_LABEL);
@@ -2265,22 +2362,23 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
   }
 
   if (viewMode === 'compact') {
+    const story = article.story;
     return (
       <div
-        role="button"
-        tabIndex={0}
-        draggable
-        onDragStart={handleDragStart}
-        {...gestures}
-        onClick={onSelect}
-        onKeyDown={(e) => e.key === 'Enter' && onSelect()}
-        className={`article-row w-full text-left flex items-center gap-3 px-4 py-2 cursor-pointer ${
-          active ? 'article-row-active bg-[var(--list-selected)]' : 'hover:bg-[var(--list-hover)]'
-        }`}
-        {...(stagger ? { 'data-stagger': '' } : {})}
-        data-article-id={article.id}
-        style={{ borderBottom: '1px solid var(--panel-border)', ...(stagger?.style ?? {}) }}
-      >
+          role="button"
+          tabIndex={0}
+          draggable
+          onDragStart={handleDragStart}
+          {...gestures}
+          onClick={onSelect}
+          onKeyDown={(e) => e.key === 'Enter' && onSelect()}
+          className={`article-row w-full text-left flex items-center gap-3 px-4 py-2 cursor-pointer ${
+            active ? 'article-row-active bg-[var(--list-selected)]' : 'hover:bg-[var(--list-hover)]'
+          }`}
+          {...(stagger ? { 'data-stagger': '' } : {})}
+          data-article-id={article.id}
+          style={{ borderBottom: '1px solid var(--panel-border)', ...(stagger?.style ?? {}) }}
+        >
         {/* Always reserve space for the unread dot to avoid alignment shift */}
         <div
           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
@@ -2316,6 +2414,21 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
             {pinnedKeyword}
           </span>
         )}
+        {story && (
+          <button
+            type="button"
+            className="story-chip flex-shrink-0"
+            aria-expanded={!!storyExpanded}
+            aria-label={t('articleList.storyToggle', 'Same story: {{count}} sources, toggle the list', { count: story.members.length })}
+            title={t('articleList.storyToggle', 'Same story: {{count}} sources, toggle the list', { count: story.members.length })}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleStory?.(story.clusterId);
+            }}
+          >
+            ×{story.members.length}
+          </button>
+        )}
         <span className="text-[10px] flex-shrink-0" data-theme="list-time" style={{ color: 'var(--list-time)' }}>
           {timeAgo(article.published, t)}
         </span>
@@ -2340,6 +2453,7 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
     );
   }
 
+  const story = article.story;
   return (
     <div
       role="button"
@@ -2400,6 +2514,21 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
               {pinnedKeyword}
             </span>
           )}
+          {story && (
+            <button
+              type="button"
+              className="story-chip flex-shrink-0"
+              aria-expanded={!!storyExpanded}
+              aria-label={t('articleList.storyToggle', 'Same story: {{count}} sources, toggle the list', { count: story.members.length })}
+              title={t('articleList.storyToggle', 'Same story: {{count}} sources, toggle the list', { count: story.members.length })}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleStory?.(story.clusterId);
+              }}
+            >
+              ×{story.members.length}
+            </button>
+          )}
         </div>
 
         <h3
@@ -2415,6 +2544,24 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
           <p dir="auto" className="line-clamp-2 leading-relaxed" data-theme="list-summary" style={{ color: 'var(--list-summary)', fontSize: 'var(--fs-list-summary)' }}>
             <Highlighted text={resultSummary(article, searchTerms ?? [])} terms={searchTerms} />
           </p>
+        )}
+        {story && story.members.length > 1 && (
+          <div className="flex flex-wrap gap-1 mb-1">
+            {story.members.filter((member) => member.id !== article.id).map((member) => (
+              <button
+                key={member.id}
+                type="button"
+                className="story-chip story-chip--member"
+                title={member.source}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenMember?.(member);
+                }}
+              >
+                {member.source}
+              </button>
+            ))}
+          </div>
         )}
         {showVoting && <IntelligenceFeedback article={article} />}
       </div>
@@ -2441,6 +2588,65 @@ export function ArticleRow({ article, viewMode, showSource, rowActions, showVoti
         onOpenSource={onOpenSource}
         onToggleRead={onToggleRead}
       />
+    </div>
+  );
+}
+
+/**
+ * The story's other coverage, rendered as indented rows directly under the
+ * canonical row (fold-out of the ×N chip). Members keep their own read
+ * state; tapping opens the article. Deliberately NOT swipeable and kept
+ * OUTSIDE the parent's swipe wrapper by the list map: a horizontal drag on
+ * a member row must not slide the canonical row.
+ */
+function StoryMemberList({ story, canonicalId, onOpenMember }: {
+  story: NonNullable<Article['story']>;
+  canonicalId: string;
+  onOpenMember?: (member: Article) => void;
+}) {
+  const { t } = useTranslation();
+  const others = story.members.filter((member) => member.id !== canonicalId);
+  if (!others.length) return null;
+  return (
+    <div
+      className="story-members"
+      style={{ borderBottom: '1px solid var(--panel-border)', background: 'var(--panel-header-bg)' }}
+    >
+      <div className="px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--list-summary)' }}>
+        {t('articleList.storyCoverage', 'More on this story')}
+      </div>
+      {others.map((member) => (
+        <button
+          key={member.id}
+          type="button"
+          className="w-full text-left flex items-center gap-2 px-4 py-1.5 pl-7 hover:bg-[var(--list-hover)] cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenMember?.(member);
+          }}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+            style={{ background: member.read ? 'transparent' : 'var(--list-unread-bar)' }}
+          />
+          <span
+            className="font-medium uppercase flex-shrink-0 truncate max-w-[30%]"
+            style={{ color: 'var(--list-source)', fontSize: 'var(--fs-list-source)' }}
+          >
+            {member.source}
+          </span>
+          <span
+            dir="auto"
+            className="truncate flex-1 min-w-0"
+            style={{ color: member.read ? 'var(--list-title-read)' : 'var(--list-title)', fontSize: 'var(--fs-list-title)' }}
+          >
+            {member.title}
+          </span>
+          <span className="text-[10px] flex-shrink-0" style={{ color: 'var(--list-time)' }}>
+            {timeAgo(member.published, t)}
+          </span>
+        </button>
+      ))}
     </div>
   );
 }

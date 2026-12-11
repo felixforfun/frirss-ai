@@ -1,0 +1,258 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mocks must be declared before importing storyGroups.js.
+vi.mock('./semanticEmbeddings.js', () => ({
+  resolveEmbeddingProvider: vi.fn(),
+}));
+
+vi.mock('./semanticEmbeddingService.js', () => ({
+  semanticEmbeddingsFor: vi.fn(),
+}));
+
+import {
+  computeStoryGroups,
+  resetStoryGroupsCache,
+  STORY_PREP_VERSION,
+  type StoryArticle,
+} from './storyGroups.js';
+import { resolveEmbeddingProvider } from './semanticEmbeddings.js';
+import { semanticEmbeddingsFor } from './semanticEmbeddingService.js';
+import { embeddingCacheKey, embeddingText } from './semanticScoring.js';
+
+// ── test doubles for the embedding pipeline ─────────────────────────────
+
+const model = 'bge-m3';
+
+function provider(id: 'openrouter' | 'ollama' = 'openrouter') {
+  return {
+    id,
+    model,
+    // The tests mock semanticEmbeddingsFor, so embed() is never reached —
+    // the stub just satisfies the EmbeddingProvider contract.
+    embed: async (): Promise<number[][]> => {
+      throw new Error('provider.embed should not be called in story-groups tests');
+    },
+  };
+}
+
+type MockEmbedJob = { text: string; key: string };
+
+/** Mock semanticEmbeddingsFor: return a unit-ish vector per known job key. */
+function stubEmbeddings(vectorsByKey: Record<string, number[]>) {
+  vi.mocked(semanticEmbeddingsFor).mockImplementation(async (_provider, jobs: MockEmbedJob[]) => ({
+    vectors: jobs
+      .filter((job) => vectorsByKey[job.key] !== undefined)
+      .map((job) => ({ key: job.key, vector: vectorsByKey[job.key] })),
+    notAttempted: new Set<string>(),
+    failures: 0,
+  }));
+}
+
+// Same-story pair at cos ≈ 0.965: above TAU_STORY (0.79), below TAU_DUP
+// (0.98) — cross-publisher duplicates must NOT collapse the origin count.
+const SAME_STORY_A = [1, 0.5, 0];
+const SAME_STORY_B = [1, 0.2, 0];
+const UNRELATED = [0, 1, 0];
+
+function article(overrides: Partial<StoryArticle> = {}): StoryArticle {
+  const now = Date.now();
+  return {
+    url: 'https://a.com/story',
+    title: 'A story',
+    content: 'A body.',
+    publisher: 'host:a.com',
+    published: now - 3600_000, // 1 h old
+    ...overrides,
+  };
+}
+
+function vectorFor(title: string, content: string, vector: number[]): number[] {
+  const key = embeddingCacheKey(model, embeddingText(title, content));
+  vectorsByKey[key] = vector;
+}
+
+let vectorsByKey: Record<string, number[]>;
+
+beforeEach(() => {
+  resetStoryGroupsCache();
+  vectorsByKey = {};
+  stubEmbeddings(vectorsByKey);
+  vi.mocked(resolveEmbeddingProvider).mockReturnValue(provider());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+// ── grouping ────────────────────────────────────────────────────────────
+
+describe('computeStoryGroups', () => {
+  it('groups a cross-publisher pair and leaves the unrelated article out', async () => {
+    const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    const c = article({ url: 'https://c.com/other', title: 'Different topic', content: 'Something else.', publisher: 'host:c.com' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+    vectorFor(c.title, c.content, UNRELATED);
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.status).toBe('ok');
+    expect(result.groups).toHaveLength(1);
+    const group = result.groups[0];
+    expect(group.origins).toBe(2);
+    expect(group.members.sort()).toEqual([a.url, b.url].sort());
+    expect(group.publishers.sort()).toEqual(['host:a.com', 'host:b.com'].sort());
+  });
+
+  it('does not display same-publisher clusters (display contract: origins ≥ 2)', async () => {
+    const a = article({ url: 'https://a.com/video', publisher: 'host:welt.de' });
+    const b = article({ url: 'https://a.com/video-2', title: 'A story', content: 'A body.', publisher: 'host:welt.de' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+
+    const result = await computeStoryGroups([a, b]);
+    expect(result.groups).toHaveLength(0);
+  });
+
+  it('attaches a resolved Techmeme item without counting it as an origin and never as canonical', async () => {
+    const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    const t = article({
+      url: 'https://www.techmeme.com/perma/abc',
+      canonicalUrl: 'https://a.com/story',
+      title: 'Techmeme roundup',
+      content: 'Headlines: A story …',
+      publisher: 'host:techmeme.com',
+    });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+    vectorFor(t.title, t.content, UNRELATED);
+
+    const result = await computeStoryGroups([a, b, t]);
+    expect(result.groups).toHaveLength(1);
+    const group = result.groups[0];
+    expect(group.origins).toBe(2);
+    expect(group.members).toContain(t.url);
+    expect(group.canonical).not.toBe(t.url);
+  });
+
+  it('leaves an unresolvable Techmeme item alone (no group, no crash)', async () => {
+    const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
+    const t = article({
+      url: 'https://www.techmeme.com/perma/xyz',
+      title: 'Techmeme roundup',
+      content: 'Headlines …',
+      publisher: 'host:techmeme.com',
+    });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(t.title, t.content, UNRELATED);
+
+    const result = await computeStoryGroups([a, t]);
+    expect(result.groups).toHaveLength(0);
+    expect(result.status).toBe('ok');
+  });
+
+  it('re-derives the publisher of link-feed items from the article URL', async () => {
+    const a = article({ url: 'https://real-site.com/article', publisher: 'host:pinboard.in' });
+    const b = article({ url: 'https://other.org/same-story', title: 'A story', content: 'A body.', publisher: 'host:other.org' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+
+    const result = await computeStoryGroups([a, b]);
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].publishers.sort()).toEqual(['host:other.org', 'host:real-site.com'].sort());
+  });
+
+  it('prefers the wire dispatch over a longer non-wire article', async () => {
+    const wire = article({
+      url: 'https://wire.example/dispatch',
+      title: 'Company says deal is off',
+      content: 'AP reports that the company says the deal is off. ' + 'x'.repeat(50),
+      publisher: 'host:wire.example',
+    });
+    const long = article({
+      url: 'https://long.example/analysis',
+      title: 'A story',
+      content: 'A body. ' + 'y'.repeat(4000),
+      publisher: 'host:long.example',
+    });
+    vectorFor(wire.title, wire.content, SAME_STORY_A);
+    vectorFor(long.title, long.content, SAME_STORY_B);
+
+    const result = await computeStoryGroups([wire, long]);
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].canonical).toBe(wire.url);
+    expect(result.groups[0].wire).toBe(true);
+  });
+
+  it('never picks a liveblog as the canonical article', async () => {
+    const liveblog = article({
+      url: 'https://news.example/liveblog',
+      title: 'Liveblog: the election night',
+      content: 'A body. ' + 'z'.repeat(4000),
+      publisher: 'host:news.example',
+    });
+    const brief = article({
+      url: 'https://brief.example/story',
+      title: 'A story',
+      content: 'A body.',
+      publisher: 'host:brief.example',
+    });
+    vectorFor(liveblog.title, liveblog.content, SAME_STORY_A);
+    vectorFor(brief.title, brief.content, SAME_STORY_B);
+
+    const result = await computeStoryGroups([liveblog, brief]);
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].canonical).toBe(brief.url);
+  });
+
+  it('reports missing vectors as partial and still groups the embedded subset', async () => {
+    const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    // b has NO vector: it must show up as missing, and no group may form
+    // from a gapped cohort.
+    const result = await computeStoryGroups([a, b]);
+    expect(result.status).toBe('partial');
+    expect(result.missing).toEqual([b.url]);
+    expect(result.groups).toHaveLength(0);
+  });
+
+  it('returns provider-unavailable when no provider is configured', async () => {
+    vi.mocked(resolveEmbeddingProvider).mockReturnValue(null);
+    const a = article();
+    const result = await computeStoryGroups([a]);
+    expect(result.status).toBe('provider-unavailable');
+    expect(result.groups).toHaveLength(0);
+    expect(result.missing).toEqual([a.url]);
+  });
+
+  it('caches complete results for the same cohort', async () => {
+    const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
+    const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body.', publisher: 'host:b.com' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+
+    const first = await computeStoryGroups([a, b]);
+    expect(first.groups).toHaveLength(1);
+    const calls = vi.mocked(semanticEmbeddingsFor).mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+
+    const second = await computeStoryGroups([a, b]);
+    expect(second).toEqual(first);
+    expect(vi.mocked(semanticEmbeddingsFor).mock.calls.length).toBe(calls);
+  });
+
+  it('embeds under the story prep version, not the ranking prep version', async () => {
+    const a = article();
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    await computeStoryGroups([a]);
+    const calls = vi.mocked(semanticEmbeddingsFor).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    // Full-text jobs are token-capped: at most 4 texts per provider call.
+    for (const call of calls) {
+      expect(call[2]).toBeLessThanOrEqual(4);
+      expect(call[3]).toBe(STORY_PREP_VERSION);
+    }
+  });
+});

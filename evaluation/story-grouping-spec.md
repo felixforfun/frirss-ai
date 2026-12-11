@@ -160,3 +160,44 @@ Further findings:
    second-level merge** (result above) → production.
 4. Cost estimate: full-text embedding of a 300-article cohort ≈ 1.3M tokens
    ≈ **$0.013** per cohort pass (cached thereafter).
+
+## Implementation deviations from this spec (2026-12-11, testing build)
+
+- **"The server has the content" is wrong.** The server keeps no article
+  store (frirss.db holds only users/sessions/servers/preferences plus
+  signal caches; FreshRSS content lives behind the greader API). The
+  pragmatic v1: the **client sends** `content` (as delivered by FreshRSS,
+  truncated to 12,000 chars) alongside title/publisher/published — the same
+  content it already sends to `/external-signals`. Everything else stays
+  server-side: prep v2 (clean + 5,000-char cap), embedding, caching under
+  `prep_version = 2`, clustering, Techmeme resolution, canonical rules.
+  Caveat: greader content equals the true full text (`felix_entry.content`)
+  except for feeds FreshRSS truncates; the app displays exactly this text,
+  so clustering sees what the reader reads.
+- **The demo's fullwidth-escaping compat title is dropped.** `embeddingText`
+  already entity-decodes; the extra `&<>` fullwidth mapping added nothing to
+  embedding quality. Prep v2 = `clean(title) + "\n" + clean(content)`,
+  capped at 5,000 chars. Minor similarity deltas vs the December run are
+  possible but bounded (3 characters of input).
+- **Ranking-path isolation.** `SEMANTIC_PREP_VERSION` (200-char ranking
+  prep) stays 1; story vectors live under the independent
+  `STORY_PREP_VERSION = 2` cache generation. The retention purge only
+  removes `prep_version < SEMANTIC_PREP_VERSION`, so prep-2 story rows are
+  never garbage-collected by a ranking-side bump and vice versa.
+- **Display contract (server-enforced):** only clusters with ≥ 2 editorial
+  origins (distinct publishers; wire = +1, Techmeme = +0) are returned as
+  groups. Same-publisher clusters stay separate rows, matching the
+  owner-labeled operating point. Liveblogs: −500 canonical penalty; wire
+  dispatch +400; length (chars/50, max +400) breaks ties; Techmeme excluded
+  from canonical selection entirely.
+- **Batching:** the embedding service now takes a per-call `prepVersion`
+  and the story path loops provider calls at ≤ 4 texts per call
+  (≈ 3,600 tokens — OpenRouter's `/embeddings` instantly fake-429s above
+  ~6–7k tokens). Up to 12 waves per request; the client polls while
+  `missing` is non-empty (10-minute budget). Cold-pool fill ≈ 300 texts ≈
+  75 waves ≈ a few minutes, then cached for a year.
+- **UI:** grouping applies to the Interesting view (compact + standard list
+  modes and the mobile swipe list); grid shows the canonical article
+  without a story chip (v1). Non-canonical members are collapsed into the
+  story row; the ×N chip folds out member rows rendered as siblings
+  outside the mobile swipe wrapper (member rows are tap-only, no swipe).

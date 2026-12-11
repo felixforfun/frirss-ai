@@ -147,7 +147,53 @@ export async function getCoverage(
   };
 }
 
+export interface StoryGroup {
+  clusterId: string;
+  canonical: string;
+  members: string[];
+  origins: number;
+  publishers: string[];
+  wire: boolean;
+}
+export interface StoryGroupsResponse {
+  status: 'ok' | 'partial' | 'provider-unavailable';
+  groups: StoryGroup[];
+  missing: string[];
+  provider: 'openrouter' | 'ollama' | null;
+}
+
+/**
+ * Story grouping for the current candidates: the server embeds FULL text
+ * (prep v2, title + up to 5000 chars of content) in token-capped waves
+ * (≤ 4 texts per provider call — OpenRouter's /embeddings rejects larger
+ * requests) and reports the rest as `missing`, so the caller polls while
+ * the waves progress. Content is sent truncated; the server cleans and
+ * caps it at 5000 chars itself.
+ */
+export async function getStoryGroups(
+  articles: Array<{ url: string; canonicalUrl?: string; title: string; content: string; publisher: string; published: number }>,
+  abortSignal?: AbortSignal,
+): Promise<StoryGroupsResponse> {
+  const { data } = await backend.post<StoryGroupsResponse>('/story-groups', {
+    articles: articles.filter((article) => /^https?:\/\//i.test(article.url)).slice(0, 300).map((article) => ({
+      url: article.url,
+      canonicalUrl: article.canonicalUrl || undefined,
+      title: article.title.slice(0, 2000),
+      content: (article.content || '').slice(0, 12000),
+      publisher: article.publisher.slice(0, 512),
+      published: article.published,
+    })),
+  }, { timeout: 60000, signal: abortSignal });
+  return {
+    status: data.status,
+    groups: data.groups ?? [],
+    missing: data.missing ?? [],
+    provider: data.provider ?? null,
+  };
+}
+
 export type SemanticStatus = 'ok' | 'partial' | 'no-scores' | 'insufficient-feedback' | 'provider-unavailable' | 'reference-unavailable';
+
 export interface SemanticScoresResponse {
   status: SemanticStatus;
   scores: Record<string, number>;

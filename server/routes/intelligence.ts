@@ -98,6 +98,7 @@ import {
 } from '../externalSignals.js';
 import { buildCohortContext, wikipediaMatcher } from '../wikiPageviews.js';
 import { computeCoverage, MAX_CANDIDATES, type ConsensusArticle } from '../consensus.js';
+import { computeStoryGroups, type StoryArticle } from '../storyGroups.js';
 
 const EXTERNAL_SOURCES = new Set<ExternalSource>(['gdelt', 'github', 'hackerNews', 'lobsters', 'wikipedia']);
 
@@ -241,6 +242,53 @@ router.post('/coverage', async (req, res) => {
   } catch {
     // Embedding failures leave nothing cached; the client retries.
     return res.json({ status: 'provider-unavailable', coverage: {}, missing: articles.map((article) => article.url), provider: null });
+  }
+});
+
+// ── Story groups (full-text clustering, prep v2) ──────────────────────
+// One row per story in the feed: clusters of articles covering the same
+// story, embedded at prep version 2 (clean title + up to 5000 chars of
+// full content) and cut at TAU_STORY = 0.79 per the December 2026
+// recalibration. Unlike /coverage this is a display signal: only clusters
+// spanning ≥ 2 editorial origins are returned. Techmeme items are excluded
+// from text clustering and attach to stories only through their resolved
+// canonical target; they are never selected as the canonical article.
+router.post('/story-groups', async (req, res) => {
+  const body = req.body as { articles?: unknown };
+  if (!Array.isArray(body.articles) || body.articles.length < 1 || body.articles.length > MAX_CANDIDATES) {
+    return res.status(400).json({ error: 'Invalid story-groups request' });
+  }
+  const articles: StoryArticle[] = [];
+  const seenUrls = new Set<string>();
+  for (const raw of body.articles) {
+    if (!raw || typeof raw !== 'object') return res.status(400).json({ error: 'Invalid article' });
+    const item = raw as Record<string, unknown>;
+    if (typeof item.url !== 'string' || item.url.length > 4096 || !/^https?:\/\//i.test(item.url)
+      || typeof item.title !== 'string' || item.title.length > 2000
+      || typeof item.content !== 'string' || item.content.length > 20000
+      || typeof item.publisher !== 'string' || item.publisher.length > 512
+      || typeof item.published !== 'number' || !Number.isFinite(item.published)
+      || (item.canonicalUrl !== undefined && (typeof item.canonicalUrl !== 'string'
+        || item.canonicalUrl.length > 4096 || !/^https?:\/\//i.test(item.canonicalUrl)))) {
+      return res.status(400).json({ error: 'Invalid article fields' });
+    }
+    if (seenUrls.has(item.url)) continue;
+    seenUrls.add(item.url);
+    articles.push({
+      url: item.url,
+      canonicalUrl: item.canonicalUrl || undefined,
+      title: item.title,
+      content: item.content,
+      publisher: item.publisher,
+      published: item.published,
+    });
+  }
+  try {
+    const result = await computeStoryGroups(articles);
+    return res.json(result);
+  } catch {
+    // Embedding failures leave nothing cached; the client retries.
+    return res.json({ status: 'provider-unavailable', groups: [], missing: articles.map((article) => article.url), provider: null });
   }
 });
 
