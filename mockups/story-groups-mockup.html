@@ -1,69 +1,189 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>FriRSS story groups — visual mockup</title>
+<html lang="en"><head><meta charset="utf-8"><title>FriRSS — story groups in list views (mockup v2)</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 15px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0 auto; max-width: 760px; padding: 24px 16px 80px; background: #f6f6f4; }
-  h1 { font-size: 19px; } .note { color: #777; font-size: 13px; margin-bottom: 20px; }
-  .row { background: #fff; border: 1px solid #e2e2de; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
-  .t { font-weight: 600; font-size: 15px; }
-  .m { color: #888; font-size: 12.5px; margin-top: 2px; }
-  .badge { display: inline-block; background: #e8f0e8; color: #2e6b2e; border-radius: 20px; padding: 1px 9px; font-size: 12px; font-weight: 600; margin-left: 8px; vertical-align: 1px; }
-  .snippet { color: #555; font-size: 13px; margin-top: 6px; }
-  details { margin-top: 8px; }
-  summary { cursor: pointer; color: #369; font-size: 13px; font-weight: 600; user-select: none; }
-  .members { margin-top: 6px; border-top: 1px solid #eee; }
-  .member { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f0f0ec; font-size: 13px; align-items: baseline; }
-  .member:last-child { border-bottom: none; }
-  .pub { color: #888; min-width: 150px; flex-shrink: 0; font-size: 12px; }
-  .canon { color: #2e6b2e; font-weight: 700; }
-  .wire { color: #a05a00; font-size: 11px; }
+  /* Faithful to src/styles/theme.css (light theme) + ArticleRow compact markup */
+  :root {
+    --accent: #4cd4a1; --accent-dark: #38b888;
+    --panel-bg: #ffffff; --panel-border: #e8e8ec;
+    --list-hover: #e9f8f2; --list-selected: #def7ee;
+    --list-source: #4cd4a1; --list-title: #2c2d35; --list-title-read: #8b8d9a;
+    --list-time: #b0b2c0; --list-unread-bar: #4cd4a1;
+    --badge-bg: rgba(76, 212, 161, 0.12); --badge-text: #1e7a55;
+    --text-muted: #888;
+  }
+  body { font: 13px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f2f2ef; margin: 0 auto; max-width: 860px; padding: 20px 16px 90px; color: var(--list-title); }
+  h1 { font-size: 17px; margin: 18px 0 4px; }
+  .note { color: #777; font-size: 12px; margin-bottom: 14px; }
+  .panel { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 8px; overflow: hidden; }
+
+  /* ── compact row (matches ArticleRow viewMode==='compact') ── */
+  .crow { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--panel-border); cursor: default; }
+  .crow:hover { background: var(--list-hover); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--list-unread-bar); }
+  .dot.read { background: transparent; }
+  .fav { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; font-size: 9px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .src { font-weight: 500; text-transform: uppercase; flex-shrink: 0; min-width: 80px; color: var(--list-source); font-size: 11px; letter-spacing: .02em; }
+  .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--list-title); font-weight: 500; font-size: 13px; }
+  .ttl.read { font-weight: 400; color: var(--list-title-read); }
+  .badge { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; background: var(--badge-bg); color: var(--badge-text); border-radius: 20px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; }
+  .time { font-size: 10px; color: var(--list-time); flex-shrink: 0; }
+  .vote { display: flex; gap: 2px; flex-shrink: 0; }
+  .vote b { font-weight: 400; color: var(--text-muted); font-size: 12px; padding: 1px 3px; border-radius: 4px; cursor: pointer; }
+  .act { display: flex; gap: 8px; flex-shrink: 0; color: #b6b8c2; font-size: 13px; }
+  .act span { cursor: pointer; }
+  .act .on { color: var(--accent); }
+
+  /* ── expanded members (accordion below the group row) ── */
+  .members { background: #fafaf8; border-bottom: 1px solid var(--panel-border); }
+  .mrow { display: flex; align-items: center; gap: 10px; padding: 5px 16px 5px 34px; font-size: 12px; border-bottom: 1px solid #f0f0ec; }
+  .mrow:last-child { border-bottom: none; }
+  .mrow .pub { color: var(--list-source); text-transform: uppercase; font-size: 10px; min-width: 110px; flex-shrink: 0; }
+  .mrow .mt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--list-title); }
+  .mrow .mt.read { color: var(--list-title-read); }
+  .mrow .star { color: var(--badge-text); font-weight: 700; }
+  .mrow .wire { color: #a05a00; font-size: 10px; }
+  .chev { color: #b6b8c2; font-size: 10px; flex-shrink: 0; }
+
+  /* ── standard list row (matches ArticleRow default branch) ── */
+  .srow { padding: 12px 16px; border-bottom: 1px solid var(--panel-border); position: relative; }
+  .srow:hover { background: var(--list-hover); }
+  .srow.unread { box-shadow: inset 3px 0 0 var(--list-unread-bar); }
+  .srow .meta { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .srow .meta .fav { width: 16px; height: 16px; font-size: 10px; }
+  .srow .psrc { font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--list-source); font-size: 11px; }
+  .srow h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--list-title); line-height: 1.3; }
+  .srow.read h3 { font-weight: 400; color: var(--list-title-read); }
+  .srow .snip { color: #666; font-size: 12.5px; margin: 0 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--panel-border); border-radius: 20px; padding: 2px 9px 2px 5px; font-size: 11px; color: #555; cursor: pointer; }
+  .chip .fav { width: 12px; height: 12px; font-size: 8px; }
+  .chip.canon { border-color: var(--accent); color: var(--badge-text); font-weight: 600; }
+  .chip:hover { background: var(--list-hover); }
 </style></head>
 <body>
-<h1>How story groups would look in the Interesting feed</h1>
-<div class="note">Mockup — spec decision 9: one representative row per story cluster, origins badge, expandable member list. Everything else stays a normal single-article row.</div>
 
-<!-- A grouped story -->
-<div class="row">
-  <div class="t">4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf <span class="badge">⚽ 4 sources</span></div>
-  <div class="m">faz.net · 2 h ago · <span class="canon">★ best article</span></div>
-  <div class="snippet">Leverkusen hat im Achtelfinale der Europa League überzeugt …</div>
-  <details>
-    <summary>Show all 4 articles</summary>
-    <div class="members">
-      <div class="member"><span class="pub">faz.net · 2 h</span><span><span class="canon">★</span> 4:0 gegen Besiktas: Leverkusen legt verspätet los …</span></div>
-      <div class="member"><span class="pub">welt.de · 3 h</span><span>Achtelfinale ganz nah – Leverkusen siegt vor lautstarken Besiktas-Fans</span></div>
-      <div class="member"><span class="pub">nzz.ch · 4 h</span><span>Hoffenheim, Leverkusen und Freiburg siegen in der Europa League</span></div>
-      <div class="member"><span class="pub">techmeme.com · 3 h</span><span><span class="wire">link only</span> Leverkusen 4–0 Besiktas (headline link)</span></div>
+<h1>Compact list view</h1>
+<div class="note">Your most-used view. A grouped story is still one single-line row — same height, same rhythm — plus a small <b>×N</b> chip between title and time. Click anywhere on the row to read; click the chip to fold out the other publishers.</div>
+
+<div class="panel">
+  <!-- grouped, unread, expanded state shown further down -->
+  <div class="crow">
+    <div class="dot"></div>
+    <div class="fav" style="background:#c0392b">F</div>
+    <div class="src">faz.net</div>
+    <div class="ttl">4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf</div>
+    <div class="badge">×4</div>
+    <div class="time">2h</div>
+    <div class="vote"><b>↑</b><b>↓</b></div>
+    <div class="act"><span>☆</span><span>◷</span><span>↗</span><span>✓</span></div>
+  </div>
+  <!-- folded-out members -->
+  <div class="members">
+    <div class="mrow"><span class="star">★</span><div class="fav" style="background:#c0392b">F</div><div class="pub">faz.net</div><div class="mt">4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf</div><div class="time">2h</div></div>
+    <div class="mrow"><div class="fav" style="background:#0066b3">W</div><div class="pub">welt.de</div><div class="mt">Achtelfinale ganz nah – Leverkusen siegt vor lautstarken Besiktas-Fans</div><div class="time">3h</div></div>
+    <div class="mrow"><div class="fav" style="background:#1a1a1a">N</div><div class="pub">nzz.ch</div><div class="mt read">Hoffenheim, Leverkusen und Freiburg siegen in der Europa League (read)</div><div class="time">4h</div></div>
+    <div class="mrow"><div class="fav" style="background:#e4491d">T</div><div class="pub">techmeme</div><div class="mt"><span class="wire">link</span> Leverkusen 4–0 Besiktas</div><div class="time">3h</div></div>
+  </div>
+
+  <div class="crow">
+    <div class="dot"></div>
+    <div class="fav" style="background:#7b68ee">V</div>
+    <div class="src">theverge</div>
+    <div class="ttl">Nvidia will 'retain ownership' of AI cloud systems to combat chip smuggling</div>
+    <div class="badge">×3 · DE+EN</div>
+    <div class="time">5h</div>
+    <div class="vote"><b>↑</b><b>↓</b></div>
+    <div class="act"><span>☆</span><span>◷</span><span>↗</span><span>✓</span></div>
+  </div>
+
+  <div class="crow">
+    <div class="dot"></div>
+    <div class="fav" style="background:#111">N</div>
+    <div class="src">nsa.gov</div>
+    <div class="ttl">NSA Advises Immediate Transition to Post-Quantum Cryptography</div>
+    <div class="time">6h</div>
+    <div class="vote"><b style="color:var(--accent);background:rgba(76,212,161,.12)">↑</b><b>↓</b></div>
+    <div class="act"><span class="on">★</span><span>◷</span><span>↗</span><span>✓</span></div>
+  </div>
+
+  <div class="crow">
+    <div class="dot read"></div>
+    <div class="fav" style="background:#0066b3">W</div>
+    <div class="src">welt.de</div>
+    <div class="ttl read">„Viel, viel schlimmer als vermutet“ – Siegmund beklagt Ausgrenzung</div>
+    <div class="time">8h</div>
+    <div class="vote"><b>↑</b><b>↓</b></div>
+    <div class="act"><span>☆</span><span>◷</span><span>↗</span><span class="on">✓</span></div>
+  </div>
+
+  <div class="crow">
+    <div class="dot"></div>
+    <div class="fav" style="background:#0ea5e9">θ</div>
+    <div class="src">w.slabs.ai</div>
+    <div class="ttl">Introducing Theta</div>
+    <div class="time">9h</div>
+    <div class="vote"><b>↑</b><b>↓</b></div>
+    <div class="act"><span>☆</span><span>◷</span><span>↗</span><span>✓</span></div>
+  </div>
+</div>
+
+<div class="note" style="margin-top:6px">Single articles (NSA, Siegmund, Theta) render exactly as today — no badge, no members. The folded-out group keeps every member clickable, read state included.</div>
+
+<h1>Standard list view</h1>
+<div class="note">Same data, richer row. The group card shows the best article's headline + snippet, and a chip strip with every publisher. The ×N badge lives next to the source. Preview view (with thumbnails) would work the same way — the grouping is computed server-side on the pool, so the client just renders clusters per view mode.</div>
+
+<div class="panel">
+  <div class="srow unread">
+    <div class="meta">
+      <div class="fav" style="background:#c0392b">F</div>
+      <span class="psrc">faz.net</span>
+      <span class="time">2h</span>
+      <span class="badge">×4</span>
     </div>
-  </details>
-</div>
-
-<div class="row">
-  <div class="t">Nvidia will 'retain ownership' of AI cloud systems to combat chip smuggling <span class="badge">3 sources · DE+EN</span></div>
-  <div class="m">theverge.com · 5 h ago · <span class="canon">★ best article</span></div>
-  <div class="snippet">Jensen Huang announced a new business model at the Washington DC event …</div>
-  <details>
-    <summary>Show all 3 articles</summary>
-    <div class="members">
-      <div class="member"><span class="pub">theverge.com · 5 h</span><span><span class="canon">★</span> Jensen Huang says Nvidia will 'retain ownership' …</span></div>
-      <div class="member"><span class="pub">theregister.com · 6 h</span><span>Nvidia won't sell GPUs to 'regional cloud providers' …</span></div>
-      <div class="member"><span class="pub">nzz.ch · 7 h</span><span>Jensen Huang verspricht Besserung und kündigt neues Nvidia-Geschäftsmodell an</span></div>
+    <h3>4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf</h3>
+    <p class="snip">Leverkusen hat im Achtelfinale der Europa League überzeugt — nach verspätetem Rückstand drehte das Team auf …</p>
+    <div class="chips">
+      <span class="chip canon"><span class="fav" style="background:#c0392b">F</span>faz.net ★</span>
+      <span class="chip"><span class="fav" style="background:#0066b3">W</span>welt.de</span>
+      <span class="chip"><span class="fav" style="background:#1a1a1a">N</span>nzz.ch</span>
+      <span class="chip"><span class="fav" style="background:#e4491d">T</span>techmeme (link)</span>
     </div>
-  </details>
-</div>
+  </div>
 
-<!-- Normal single rows for contrast -->
-<div class="row">
-  <div class="t">NSA Advises Immediate Transition to Post-Quantum Cryptography</div>
-  <div class="m">nsa.gov · 6 h ago</div>
-</div>
-<div class="row">
-  <div class="t">„Viel, viel schlimmer als vermutet“ – Siegmund beklagt Ausgrenzung</div>
-  <div class="m">welt.de · 8 h ago</div>
-</div>
-<div class="row">
-  <div class="t">Introducing Theta</div>
-  <div class="m">weightspacelabs.ai · 9 h ago</div>
+  <div class="srow unread">
+    <div class="meta">
+      <div class="fav" style="background:#7b68ee">V</div>
+      <span class="psrc">theverge.com</span>
+      <span class="time">5h</span>
+      <span class="badge">×3 · DE+EN</span>
+    </div>
+    <h3>Nvidia will 'retain ownership' of AI cloud systems to combat chip smuggling</h3>
+    <p class="snip">Jensen Huang announced the new business model at the Washington event, saying retention of ownership is meant to combat smuggling …</p>
+    <div class="chips">
+      <span class="chip canon"><span class="fav" style="background:#7b68ee">V</span>theverge.com ★</span>
+      <span class="chip"><span class="fav" style="background:#d33">R</span>theregister.com</span>
+      <span class="chip"><span class="fav" style="background:#1a1a1a">N</span>nzz.ch (DE)</span>
+    </div>
+  </div>
+
+  <div class="srow unread">
+    <div class="meta">
+      <div class="fav" style="background:#111">N</div>
+      <span class="psrc">nsa.gov</span>
+      <span class="time">6h</span>
+    </div>
+    <h3>NSA Advises Immediate Transition to Post-Quantum Cryptography</h3>
+    <p class="snip">National Security Systems are urged to begin the transition to post-quantum algorithms …</p>
+  </div>
+
+  <div class="srow read">
+    <div class="meta">
+      <div class="fav" style="background:#0066b3">W</div>
+      <span class="psrc">welt.de</span>
+      <span class="time">8h</span>
+    </div>
+    <h3>„Viel, viel schlimmer als vermutet“ – Siegmund beklagt Ausgrenzung</h3>
+  </div>
 </div>
 
 </body></html>
