@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "Algoritmo di ordinamento",
     "rankingAlgorithmLabel": "Algoritmo di ordinamento di «Interessanti»",
     "rankingAlgorithmHint": "Scegli l'algoritmo di ordinamento di «Interessanti»",
-    "pinnedByKeyword": "In cima: corrisponde alla tua parola chiave {{keyword}}"
+    "pinnedByKeyword": "In cima: corrisponde alla tua parola chiave {{keyword}}",
+    "storyToggle": "Stessa notizia: {{count}} fonti, mostra l'elenco",
+    "storyCoverage": "Altre notizie su questo evento"
   },
   "articleRow": {
     "markRead": "Segna come letto",

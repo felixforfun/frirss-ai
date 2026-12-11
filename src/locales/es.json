@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "Algoritmo de clasificación",
     "rankingAlgorithmLabel": "Algoritmo de clasificación de «Interesante»",
     "rankingAlgorithmHint": "Elegir el algoritmo de clasificación de «Interesante»",
-    "pinnedByKeyword": "Fijado: coincide con tu palabra clave {{keyword}}"
+    "pinnedByKeyword": "Fijado: coincide con tu palabra clave {{keyword}}",
+    "storyToggle": "Misma historia: {{count}} fuentes, mostrar la lista",
+    "storyCoverage": "Más sobre esta historia"
   },
   "articleRow": {
     "markRead": "Marcar como leído",

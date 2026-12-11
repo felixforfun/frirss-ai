@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "Ranking algorithm",
     "rankingAlgorithmLabel": "Interesting ranking algorithm",
     "rankingAlgorithmHint": "Choose the Interesting ranking algorithm",
-    "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}"
+    "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}",
+    "storyToggle": "Same story: {{count}} sources, toggle the list",
+    "storyCoverage": "More on this story"
   },
   "articleRow": {
     "markRead": "Mark as read",

@@ -126,7 +126,9 @@
     "rankingAlgorithmRow": "Алгоритм сортування",
     "rankingAlgorithmLabel": "Алгоритм сортування для «Цікаве»",
     "rankingAlgorithmHint": "Виберіть алгоритм сортування для «Цікаве»",
-    "pinnedByKeyword": "Закріплено: збігається з вашим ключовим словом {{keyword}}"
+    "pinnedByKeyword": "Закріплено: збігається з вашим ключовим словом {{keyword}}",
+    "storyToggle": "Та сама новина: {{count}} джерел, розгорнути список",
+    "storyCoverage": "Більше про цю подію"
   },
   "articleRow": {
     "markRead": "Позначити прочитаним",

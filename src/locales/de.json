@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "Sortieralgorithmus",
     "rankingAlgorithmLabel": "Sortieralgorithmus für „Interessant“",
     "rankingAlgorithmHint": "Sortieralgorithmus für „Interessant“ wählen",
-    "pinnedByKeyword": "Angeheftet: enthält Ihr Schlüsselwort {{keyword}}"
+    "pinnedByKeyword": "Angeheftet: enthält Ihr Schlüsselwort {{keyword}}",
+    "storyToggle": "Gleiche Story: {{count}} Quellen, Liste ein-/ausklappen",
+    "storyCoverage": "Mehr zu dieser Story"
   },
   "articleRow": {
     "markRead": "Als gelesen markieren",

@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "Algorithme de classement",
     "rankingAlgorithmLabel": "Algorithme de classement « Intéressant »",
     "rankingAlgorithmHint": "Choisir l'algorithme de classement « Intéressant »",
-    "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}"
+    "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}",
+    "storyToggle": "Même sujet : {{count}} sources, déplier la liste",
+    "storyCoverage": "Autres couvertures du sujet"
   },
   "articleRow": {
     "markRead": "Marquer lu",

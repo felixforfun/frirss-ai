@@ -126,7 +126,9 @@
     "rankingAlgorithmRow": "Algorytm sortowania",
     "rankingAlgorithmLabel": "Algorytm sortowania widoku „Interesujące”",
     "rankingAlgorithmHint": "Wybierz algorytm sortowania widoku „Interesujące”",
-    "pinnedByKeyword": "Przypięto: pasuje do Twojego słowa kluczowego {{keyword}}"
+    "pinnedByKeyword": "Przypięto: pasuje do Twojego słowa kluczowego {{keyword}}",
+    "storyToggle": "Ta sama wiadomość: {{count}} źródeł, rozwiń listę",
+    "storyCoverage": "Więcej o tym wydarzeniu"
   },
   "articleRow": {
     "markRead": "Oznacz jako przeczytane",

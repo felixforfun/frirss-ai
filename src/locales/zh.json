@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "排序算法",
     "rankingAlgorithmLabel": "“感兴趣”排序算法",
     "rankingAlgorithmHint": "选择“感兴趣”的排序算法",
-    "pinnedByKeyword": "已置顶：匹配您的优先关键词 {{keyword}}"
+    "pinnedByKeyword": "已置顶：匹配您的优先关键词 {{keyword}}",
+    "storyToggle": "同一新闻：{{count}} 个来源，展开列表",
+    "storyCoverage": "更多相关报道"
   },
   "articleRow": {
     "markRead": "标为已读",

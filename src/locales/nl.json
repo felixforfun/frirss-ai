@@ -122,7 +122,9 @@
     "rankingAlgorithmRow": "Rangschikkingsalgoritme",
     "rankingAlgorithmLabel": "Rangschikkingsalgoritme voor ‘Interessant’",
     "rankingAlgorithmHint": "Kies het rangschikkingsalgoritme voor ‘Interessant’",
-    "pinnedByKeyword": "Vastgezet: matcht je trefwoord {{keyword}}"
+    "pinnedByKeyword": "Vastgezet: matcht je trefwoord {{keyword}}",
+    "storyToggle": "Zelfde bericht: {{count}} bronnen, lijst tonen",
+    "storyCoverage": "Meer over dit bericht"
   },
   "articleRow": {
     "markRead": "Als gelezen markeren",
