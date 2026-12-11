@@ -38,7 +38,7 @@ function metrics(ranked: Labeled[]) {
   const bySource = new Map<string, number>();
   for (const a of top) bySource.set(a.sourceId, (bySource.get(a.sourceId) ?? 0) + 1);
   const stories = new Map<string, number>();
-  for (const a of top) stories.set(a.story, (stories.get(a.story) ?? 0) + 1);
+  for (const a of top) stories.set(a.storyKey, (stories.get(a.storyKey) ?? 0) + 1);
   let longestRun = 1; let run = 1;
   for (let i = 1; i < top.length; i += 1) { run = top[i].sourceId === top[i - 1].sourceId ? run + 1 : 1; longestRun = Math.max(longestRun, run); }
   return {

@@ -112,7 +112,7 @@ export function withUndated(items: Labeled[], share: number, seed: number, now: 
   return items.map((a) => (rand() < share ? { ...a, published: now, publishedMissing: true } : a));
 }
 
-export type Labeled = Article & { topic: string; story: string };
+export type Labeled = Article & { topic: string; storyKey: string };
 
 /**
  * Two text models, to check that conclusions do not hinge on one generator:
@@ -186,10 +186,10 @@ export function snapshot(n: number, seed: number, now: number): Labeled[] {
     const title = text(rand, topic, lengths().title, true).replace(/^./, (c) => c.toUpperCase());
     const body = text(rand, topic, lengths().body);
     const published = now - Math.floor(rand() * 7 * 24 * 3_600_000);
-    const story = `s${id}`;
+    const storyKey = `s${id}`;
     items.push({
       id: `a${id++}`, title, summary: body.slice(0, 200), content: `<p>${body}</p>`, author: '', url: `https://example.test/${id}`,
-      source: feed.title, sourceId: feed.id, published, read: false, starred: false, labels: [], tags: [], topic, story,
+      source: feed.title, sourceId: feed.id, published, read: false, starred: false, labels: [], tags: [], topic, storyKey,
     });
     // ~8% of stories are syndicated: the same story, lightly reworded, in a second feed of the same topic.
     const sibling = FEEDS.find((f) => f.id !== feed.id && f.topics.includes(topic));
