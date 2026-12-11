@@ -186,4 +186,72 @@
   </div>
 </div>
 
+<h1>Mobile — 390 px (PWA)</h1>
+<div class="note">The phone gets the same compact rows (swipe left = mark read, swipe right = read later — unchanged). The ×N chip costs ~30 px of title width; everything else stays. Member rows fold out under the group row and support the same swipe gestures.</div>
+
+<div style="width: 390px; margin: 0 auto; border-radius: 28px; border: 1px solid #d5d5d0; box-shadow: 0 10px 40px rgba(0,0,0,.14); overflow: hidden; background: #fff;">
+  <div style="background: #201f1b; color: #e0e0dc; padding: 14px 16px 10px; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: space-between;">
+    <span>Interesting</span><span style="font-size: 11px; color: #8a8a84; font-weight: 400;">⇅ 4 sources</span>
+  </div>
+  <div class="panel" style="border: none; border-radius: 0;">
+    <div class="crow" style="gap: 10px; padding: 8px 12px;">
+      <div class="dot"></div>
+      <div class="fav" style="background:#c0392b">F</div>
+      <div class="src" style="min-width: 0; width: 52px; overflow: hidden; text-overflow: ellipsis;">faz.net</div>
+      <div class="ttl" style="font-size: 12.5px;">4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf</div>
+      <div class="badge">×4</div>
+      <div class="time">2h</div>
+      <div class="vote"><b>↑</b><b>↓</b></div>
+      <div class="act"><span>☆</span><span>✓</span></div>
+    </div>
+    <div class="members">
+      <div class="mrow" style="padding-left: 26px;"><span class="star">★</span><div class="fav" style="background:#c0392b">F</div><div class="pub" style="min-width: 0;">faz.net</div><div class="mt" style="font-size: 11.5px;">4:0 gegen Besiktas: Leverkusen legt verspätet los …</div><div class="time">2h</div></div>
+      <div class="mrow" style="padding-left: 26px;"><div class="fav" style="background:#0066b3">W</div><div class="pub" style="min-width: 0;">welt.de</div><div class="mt" style="font-size: 11.5px;">Achtelfinale ganz nah – Leverkusen siegt vor lautstarken Fans</div><div class="time">3h</div></div>
+      <div class="mrow" style="padding-left: 26px;"><div class="fav" style="background:#1a1a1a">N</div><div class="pub" style="min-width: 0;">nzz.ch</div><div class="mt read" style="font-size: 11.5px;">Hoffenheim, Leverkusen und Freiburg siegen (read)</div><div class="time">4h</div></div>
+      <div class="mrow" style="padding-left: 26px;"><div class="fav" style="background:#e4491d">T</div><div class="pub" style="min-width: 0;">techmeme</div><div class="mt" style="font-size: 11.5px;"><span class="wire">link</span> Leverkusen 4–0 Besiktas</div><div class="time">3h</div></div>
+    </div>
+    <div class="crow" style="gap: 10px; padding: 8px 12px;">
+      <div class="dot"></div>
+      <div class="fav" style="background:#7b68ee">V</div>
+      <div class="src" style="min-width: 0; width: 52px; overflow: hidden; text-overflow: ellipsis;">theverge</div>
+      <div class="ttl" style="font-size: 12.5px;">Nvidia will 'retain ownership' of AI cloud systems to combat smuggling</div>
+      <div class="badge">×3</div>
+      <div class="time">5h</div>
+      <div class="vote"><b>↑</b><b>↓</b></div>
+      <div class="act"><span>☆</span><span>✓</span></div>
+    </div>
+    <div class="crow" style="gap: 10px; padding: 8px 12px;">
+      <div class="dot read"></div>
+      <div class="fav" style="background:#0066b3">W</div>
+      <div class="src" style="min-width: 0; width: 52px; overflow: hidden; text-overflow: ellipsis;">welt.de</div>
+      <div class="ttl read" style="font-size: 12.5px;">„Viel, viel schlimmer als vermutet“ – Siegmund beklagt Ausgrenzung</div>
+      <div class="time">8h</div>
+      <div class="vote"><b>↑</b><b>↓</b></div>
+      <div class="act"><span>☆</span><span class="on">✓</span></div>
+    </div>
+  </div>
+  <div style="padding: 10px 12px 22px; border-top: 1px solid var(--panel-border);">
+    <div class="srow unread" style="border: none; padding: 8px 0;">
+      <div class="meta">
+        <div class="fav" style="background:#c0392b">F</div>
+        <span class="psrc" style="font-size: 10px;">faz.net</span>
+        <span class="time">2h</span>
+        <span class="badge">×4</span>
+      </div>
+      <h3 style="font-size: 14px;">4:0 gegen Besiktas: Leverkusen legt verspätet los und dreht dann richtig auf</h3>
+      <div class="chips">
+        <span class="chip canon"><span class="fav" style="background:#c0392b">F</span>faz.net ★</span>
+        <span class="chip"><span class="fav" style="background:#0066b3">W</span>welt.de</span>
+        <span class="chip"><span class="fav" style="background:#1a1a1a">N</span>nzz.ch</span>
+        <span class="chip"><span class="fav" style="background:#e4491d">T</span>techmeme</span>
+      </div>
+    </div>
+    <div class="note" style="margin: 4px 0 0; font-size: 11px;">Standard view on the same phone: chips wrap onto a second line instead of truncating — nothing hidden.</div>
+  </div>
+</div>
+
+<div class="note" style="margin-top: 12px; max-width: 390px; margin-left: auto; margin-right: auto;">
+  Mobile adaptations I'd bake into the implementation: chip gets ~24 px height on touch (same exemption the pin badge uses), the publisher column can shrink with ellipsis (it already truncates at <code>max-w-[40vw]</code> in standard view), member rows inherit SwipeableArticleRow, and per-device row-action settings stay in your control.
+</div>
+
 </body></html>
