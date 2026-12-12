@@ -212,6 +212,60 @@ describe('computeStoryGroups', () => {
     expect(result.groups[0].canonical).toBe(brief.url);
   });
 
+  it('attaches a same-publisher follow-up dispatch (sim in 0.70-0.79 band) to a displayed story', async () => {
+    const now = Date.now();
+    const a = article({ url: 'https://welt.de/a', publisher: 'host:welt.de', published: now - 3600_000 });
+    const b = article({ url: 'https://nzz.ch/b', title: 'A story', content: 'A body, other outlet.', publisher: 'host:nzz.ch', published: now - 1800_000 });
+    // Second dispatch by welt.de: related to the story (avg ≈ 0.71) but
+    // below TAU_STORY against each member, so clustering keeps it a
+    // singleton and the display contract alone would leave it as a row.
+    const c = article({ url: 'https://welt.de/a-2', title: 'A story, update', content: 'A body, update dispatch.', publisher: 'host:welt.de', published: now });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+    vectorFor(c.title, c.content, [0.65, 0.325, 0.69]);
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.status).toBe('ok');
+    expect(result.groups).toHaveLength(1);
+    const group = result.groups[0];
+    expect(group.members.sort()).toEqual([a.url, b.url, c.url].sort());
+    // Attachment must not change the story decision.
+    expect(group.origins).toBe(2);
+    expect(group.publishers.sort()).toEqual(['host:nzz.ch', 'host:welt.de'].sort());
+    expect(group.canonical).toBe(b.url); // longer text wins; attachment never re-picks
+  });
+
+  it('does not attach a same-publisher article below the attach threshold', async () => {
+    const a = article({ url: 'https://welt.de/a', publisher: 'host:welt.de' });
+    const b = article({ url: 'https://nzz.ch/b', title: 'A story', content: 'A body, other outlet.', publisher: 'host:nzz.ch' });
+    const c = article({ url: 'https://welt.de/a-2', title: 'A story, update', content: 'A body, update dispatch.', publisher: 'host:welt.de' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+    // Barely related: average similarity under 0.70 stays a separate row.
+    vectorFor(c.title, c.content, [0.3, 0.15, 0.94]);
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].members.sort()).toEqual([a.url, b.url].sort());
+  });
+
+  it('never attaches a different-publisher article from the 0.70-0.79 band', async () => {
+    const a = article({ url: 'https://welt.de/a', publisher: 'host:welt.de' });
+    const b = article({ url: 'https://nzz.ch/b', title: 'A story', content: 'A body, other outlet.', publisher: 'host:nzz.ch' });
+    const c = article({ url: 'https://faz.net/c', title: 'A story, analysis', content: 'A body, analysis by a third outlet.', publisher: 'host:faz.net' });
+    vectorFor(a.title, a.content, SAME_STORY_A);
+    vectorFor(b.title, b.content, SAME_STORY_B);
+    // Same band as the attachment cases, but the publisher is new: folding
+    // it in would be a cross-publisher merge decision, which stays at
+    // TAU_STORY per the calibration.
+    vectorFor(c.title, c.content, [0.65, 0.325, 0.69]);
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].members.sort()).toEqual([a.url, b.url].sort());
+    expect(result.groups[0].origins).toBe(2);
+  });
+
   it('reports missing vectors as partial and still groups the embedded subset', async () => {
     const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
     const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:b.com' });

@@ -137,6 +137,15 @@ Further findings:
   news vs analysis vs liveblog angle differences live, and the owner wants
   those kept apart. The Eisenkot "over-split" from the December run is the
   intended taxonomy, not a bug. Ship v1 without a second pass.
+- **Same-publisher attachment pass (approved 2026-12-12):** after a story is
+  already DISPLAYED (cross-publisher, origins ≥ 2, merged at tau), an
+  undisplayed article whose publisher is already represented in that story
+  and whose full text averages ≥ 0.70 against the story's members joins the
+  member list — fold-out only. It never changes origins, publishers,
+  canonical, or the wire flag, so the calibrated cross-publisher decision
+  region (0.70–0.79 stays *different* across publishers) is untouched.
+  Motivated by the live Belgrad case: a second WELT dispatch measured
+  0.749/0.755 against the NZZ/FAZ trio and appeared as a near-duplicate row.
 - **Liveblog caution (owner, 2026-12-11):** liveblogs cover a story as it
   develops — they merge into the story (FAZ Nahost liveblog: same-story at
   0.8832 and 0.7965) but their text updates continuously, so their embedding

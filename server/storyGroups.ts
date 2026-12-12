@@ -67,6 +67,22 @@ const STORY_MAX_WAVES_PER_REQUEST = 6;
 /** Abort the wave loop when the provider looks unhealthy (nothing lands). */
 const STORY_MAX_CONSECUTIVE_FAILURES = 8;
 
+/**
+ * Same-publisher attachment: an article whose full text averages ≥ 0.70
+ * against an ALREADY-DISPLAYED cross-publisher story, and whose publisher is
+ * already represented in that story, joins its member list (fold-out only).
+ *
+ * The December 2026 calibration rejected a merge pass in the 0.70–0.79 band
+ * for DISPLAY decisions: owner-labeled pairs there were 11 related vs 0
+ * same-story, so merging across publishers would fabricate story rows. This
+ * pass deliberately does NOT make that decision — the cross-publisher
+ * grouping already happened at TAU_STORY, and a same-publisher member adds
+ * no origin and can never win canonical selection. It only keeps an outlet's
+ * obvious follow-up dispatch (measured: 0.749/0.755 against the Belgrad
+ * explosion trio) out of the list as a near-duplicate row.
+ */
+const STORY_ATTACH_TAU = 0.70;
+
 /** Aggressive aggregator demotion is intentionally NOT applied (Slashdot
  *  legitimately beat Ars Technica on completeness in validation); length
  *  and wire rules carry the choice instead. */
@@ -355,6 +371,8 @@ export async function computeStoryGroups(articles: StoryArticle[]): Promise<Stor
   };
 
   const groups: StoryGroup[] = [];
+  const displayedClusters: Array<{ metaIndices: number[]; group: StoryGroup }> = [];
+  const displayedPositions = new Set<number>();
   for (const [, indices] of clusterMembers) {
     // Cluster indices are embedded-space; convert to clustered positions.
     const metaIndices = indices
@@ -386,14 +404,40 @@ export async function computeStoryGroups(articles: StoryArticle[]): Promise<Stor
     const clusterId = 'story-' + createHash('sha256')
       .update(members.map((url) => url).sort().join('\u001e'))
       .digest('hex').slice(0, 12);
-    groups.push({
+    const group: StoryGroup = {
       clusterId,
       canonical: clustered[canonicalPosition].url,
       members,
       origins,
       publishers,
       wire: clusterMeta.some((meta) => meta.wire),
-    });
+    };
+    groups.push(group);
+    displayedClusters.push({ metaIndices, group });
+    for (const position of metaIndices) displayedPositions.add(position);
+  }
+
+  // Same-publisher attachment pass: an undisplayed article (its own cluster
+  // fell below TAU_STORY or lacked origins) whose publisher is already part
+  // of a displayed story and whose text averages ≥ STORY_ATTACH_TAU against
+  // that story's members joins the fold-out. It never changes origins, the
+  // publisher set, the canonical pick, or the wire flag — the row's story
+  // decision stands; the article just stops appearing as a near-duplicate.
+  // Candidates need a vector (an unembedded similarity reads as 0). When a
+  // candidate matches several stories, the strongest average wins.
+  for (const [position, meta] of clustered.entries()) {
+    if (displayedPositions.has(position)) continue;
+    let best: { avg: number; cluster: (typeof displayedClusters)[number] } | null = null;
+    for (const cluster of displayedClusters) {
+      if (!cluster.metaIndices.some((member) => clustered[member].publisher === meta.publisher)) continue;
+      const avg = cluster.metaIndices.reduce((sum, member) => sum + similarityOf(position, member), 0)
+        / cluster.metaIndices.length;
+      if (avg >= STORY_ATTACH_TAU && (!best || avg > best.avg)) best = { avg, cluster };
+    }
+    if (best) {
+      best.cluster.group.members.push(meta.url);
+      displayedPositions.add(position);
+    }
   }
 
   const result: StoryGroupsResult = {
