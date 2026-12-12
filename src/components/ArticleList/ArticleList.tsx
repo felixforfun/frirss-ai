@@ -1089,6 +1089,19 @@ export default function ArticleList() {
     () => evidenceCohortKey((isInterestingView ? interestingPool.pool : articles).slice(0, ACQUISITION_CAP)),
     [articles, interestingPool, isInterestingView],
   );
+  // Mobile browsers suspend JS timers while the tab is backgrounded; a poll
+  // chain frozen mid-fill can then be torn down on resume (cohort drift) and
+  // never restart. Bumping this tick on every return-to-foreground restarts
+  // the story acquisition: complete cohorts answer from the server's cohort
+  // cache in well under a second, so the cost of a redundant restart is tiny.
+  const [storyResumeTick, setStoryResumeTick] = useState(0);
+  useEffect(() => {
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') setStoryResumeTick((tick) => tick + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
   // ── Story grouping acquisition ────────────────────────────────────────
   // A display feature of its own, deliberately NOT part of the external-
   // signal acquisition: it must run for EVERY algorithm (and in the plain
@@ -1142,10 +1155,12 @@ export default function ArticleList() {
     };
   // Cohort-keyed like the other acquisitions; latestArticlesRef supplies
   // fresh articles at each poll (new items, resolved Techmeme canonicals).
-  // The enabled switch is a dependency: turning grouping off stops the
-  // polls and drops the rows immediately, turning it on refetches.
+  // The enabled switch and the foreground-resume tick are dependencies:
+  // turning grouping off stops the polls and drops the rows immediately,
+  // turning it on — or the app coming back from mobile suspension —
+  // restarts them.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storiesCohortKey, storyGroupsEnabled]);
+  }, [storiesCohortKey, storyGroupsEnabled, storyResumeTick]);
 
   // ── Semantic scores (soft balanced margin) ───────────────────────────
   // Fetched only when the selected ranking uses them AND the feedback or the
