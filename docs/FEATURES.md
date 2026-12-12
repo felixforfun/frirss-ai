@@ -2729,6 +2729,20 @@ Pré-remplit les flux des utilisateurs actifs même navigateur fermé.
 - **Où** : `server/worker.ts`
 - **Réglages** : `CACHE_SYNC_INTERVAL`, `CACHE_SYNC_ACTIVE_DAYS`, `CACHE_SYNC_PARALLEL_USERS`
 
+### Pré-chauffage du classement
+Après chaque cycle du worker de synchronisation, embarque les vecteurs de
+classement (prep v1) et de regroupement d'histoires (prep v2) manquants de
+chaque utilisateur actif — la vue Interesting s'ouvre alors déjà triée et
+avec ses lignes d'histoires, au lieu de remplir sous les yeux du lecteur.
+Coût delta seul : les vecteurs persistent un an, un cycle n'embarque que
+les articles arrivés depuis le précédent.
+
+- **Où** : `server/rankPrewarm.ts` (appelé par `worker.ts`)
+- **Réglages** : `RANK_PREWARM`, `RANK_PREWARM_WINDOW`, `RANK_PREWARM_TZ`,
+  `RANK_PREWARM_CANDIDATES` (et `RANK_PREWARM_RANK_BATCH`,
+  `RANK_PREWARM_STORY_BATCH`, `RANK_PREWARM_BATCH_DELAY_MS`,
+  `RANK_PREWARM_MAX_BATCHES` pour ajuster le rythme des appels fournisseur)
+
 ### Base de données
 SQLite en WAL. Migrations **additives** uniquement (`PRAGMA table_info` +
 `ALTER TABLE`, helper `columnExists`).
@@ -3086,6 +3100,9 @@ indisponible)
 
 **Cache et relève** — `REDIS_URL` · `CACHE_ARTICLES_PER_FEED` · `CACHE_TTL` ·
 `CACHE_SYNC_INTERVAL` · `CACHE_SYNC_ACTIVE_DAYS` · `CACHE_SYNC_PARALLEL_USERS` ·
+`RANK_PREWARM` · `RANK_PREWARM_WINDOW` · `RANK_PREWARM_TZ` ·
+`RANK_PREWARM_CANDIDATES` · `RANK_PREWARM_RANK_BATCH` · `RANK_PREWARM_STORY_BATCH` ·
+`RANK_PREWARM_BATCH_DELAY_MS` · `RANK_PREWARM_MAX_BATCHES` ·
 `FRIRSS_REFRESH_MAX_FEEDS`
 
 > `FRIRSS_DEV_VERSION` n'est pas un réglage d'exécution : elle est lue **à la

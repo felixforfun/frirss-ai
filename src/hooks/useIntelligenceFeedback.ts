@@ -1,19 +1,28 @@
 import { useEffect, useState } from 'react';
 import { getArticleFeedback, type ArticleFeedback } from '../api/intelligence';
+import { useRankEpochStore } from '../stores/rankEpochStore';
 
 /** Dispatched by the vote buttons after a vote is saved or removed. */
 export const INTELLIGENCE_FEEDBACK_CHANGED = 'frirss-intelligence-feedback-changed';
 
 /**
- * The reader's explicit votes, refetched after every vote change.
+ * The reader's explicit votes, adopted once per rank epoch.
  *
- * Quick successive changes (vote, then undo) start overlapping requests whose
- * responses can arrive out of order. Only the most recent request may update
- * state; otherwise an older snapshot could overwrite a newer one and the
- * ranking would keep a vote the reader had already removed.
+ * A vote is saved to the backend immediately (the vote buttons keep their
+ * instant local feedback), but the ranking does NOT re-sort mid-view: the
+ * refresh happens at epoch boundaries — when the app is left or
+ * backgrounded, or after a manual refresh — so the list never rearranges
+ * while the reader is looking at it. The first load at mount still applies
+ * immediately (that is the epoch's own fill).
+ *
+ * Quick successive changes (vote, then undo) start overlapping requests
+ * whose responses can arrive out of order. Only the most recent request may
+ * update state; otherwise an older snapshot could overwrite a newer one and
+ * the ranking would keep a vote the reader had already removed.
  */
 export function useIntelligenceFeedback(): ArticleFeedback[] {
   const [feedback, setFeedback] = useState<ArticleFeedback[]>([]);
+  const epoch = useRankEpochStore((state) => state.epoch);
   useEffect(() => {
     let active = true;
     let latestRequest = 0;
@@ -24,11 +33,9 @@ export function useIntelligenceFeedback(): ArticleFeedback[] {
         .catch(() => { /* feedback must never block reading */ });
     };
     refresh();
-    window.addEventListener(INTELLIGENCE_FEEDBACK_CHANGED, refresh);
     return () => {
       active = false;
-      window.removeEventListener(INTELLIGENCE_FEEDBACK_CHANGED, refresh);
     };
-  }, []);
+  }, [epoch]);
   return feedback;
 }

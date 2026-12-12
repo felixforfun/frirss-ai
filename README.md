@@ -157,6 +157,10 @@ The first launch generates the JWT secret and the token-encryption key and store
 | `CACHE_SYNC_INTERVAL` | Background pre-fetch interval in minutes (`0` disables; needs `REDIS_URL`) | `0` |
 | `CACHE_SYNC_ACTIVE_DAYS` | Only pre-fetch for users seen in the last N days | `7` |
 | `CACHE_SYNC_PARALLEL_USERS` | Users pre-fetched in parallel | `3` |
+| `RANK_PREWARM` | Embed the ranking/story vectors of each active user right after every stream sync, so the Interesting view opens fully ranked (`0` disables; needs the sync worker) | `1` |
+| `RANK_PREWARM_WINDOW` | Reader-active window `HH:MM-HH:MM` in `RANK_PREWARM_TZ`; outside it the pre-warm sleeps and the on-demand path serves (empty = always) | — |
+| `RANK_PREWARM_TZ` | IANA timezone for the window (`UTC` is right only if the server clock matches the reader) | `UTC` |
+| `RANK_PREWARM_CANDIDATES` | Unread candidates kept warm per user (mirrors the client's preload target) | `300` |
 | `FRIRSS_REFRESH_MAX_FEEDS` | Number of feeds to refresh per button press (non-integer or < 1 → default) | `1000` |
 | `FRIRSS_PROXY_RATE_LIMIT` | Proxied **and** article-extraction requests allowed per user per minute — one shared budget (`0` disables; non-integer or negative → default) | `600` |
 | `CORS_ORIGIN` | Allowed CORS origin(s) — only for split front/back deployments | — |

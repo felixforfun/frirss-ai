@@ -6,7 +6,8 @@ import type { ArticleFeedback } from '../api/intelligence';
 const getArticleFeedback = vi.fn<() => Promise<ArticleFeedback[]>>();
 vi.mock('../api/intelligence', () => ({ getArticleFeedback: () => getArticleFeedback() }));
 
-import { INTELLIGENCE_FEEDBACK_CHANGED, useIntelligenceFeedback } from './useIntelligenceFeedback';
+import { useIntelligenceFeedback } from './useIntelligenceFeedback';
+import { useRankEpochStore } from '../stores/rankEpochStore';
 
 function deferred() {
   let resolve!: (rows: ArticleFeedback[]) => void;
@@ -18,16 +19,21 @@ const vote = (articleId: string, value: 1 | -1): ArticleFeedback => ({
   articleId, url: '', title: articleId, summary: '', content: '', sourceId: 'feed/1', vote: value,
 });
 
+// A vote no longer refetches by event: the hook refreshes at rank-epoch
+// boundaries (the epoch is what votes wait for). Bumping the store stands in
+// for "the reader left the app and came back".
+const bump = () => act(() => { useRankEpochStore.getState().bump(); });
+
 afterEach(() => { getArticleFeedback.mockReset(); });
 
 describe('useIntelligenceFeedback', () => {
-  it('loads votes on mount and refetches when a vote changes', async () => {
+  it('loads votes on mount and refetches at the next rank epoch', async () => {
     getArticleFeedback.mockResolvedValueOnce([vote('a', 1)]).mockResolvedValueOnce([vote('a', -1)]);
     const { result, unmount } = renderHook(() => useIntelligenceFeedback());
     await act(async () => {});
     expect(result.current).toEqual([vote('a', 1)]);
 
-    await act(async () => { window.dispatchEvent(new Event(INTELLIGENCE_FEEDBACK_CHANGED)); });
+    await bump();
     expect(result.current).toEqual([vote('a', -1)]);
     unmount();
   });
@@ -41,10 +47,8 @@ describe('useIntelligenceFeedback', () => {
       .mockReturnValueOnce(afterVote.promise)
       .mockReturnValueOnce(afterUndo.promise);
     const { result, unmount } = renderHook(() => useIntelligenceFeedback());
-    act(() => {
-      window.dispatchEvent(new Event(INTELLIGENCE_FEEDBACK_CHANGED)); // vote saved
-      window.dispatchEvent(new Event(INTELLIGENCE_FEEDBACK_CHANGED)); // vote undone
-    });
+    await bump(); // vote saved
+    await bump(); // vote undone
 
     await act(async () => { afterUndo.resolve([]); });
     await act(async () => { afterVote.resolve([vote('a', 1)]); });
@@ -58,7 +62,7 @@ describe('useIntelligenceFeedback', () => {
     getArticleFeedback.mockResolvedValueOnce([vote('a', 1)]).mockRejectedValueOnce(new Error('offline'));
     const { result, unmount } = renderHook(() => useIntelligenceFeedback());
     await act(async () => {});
-    await act(async () => { window.dispatchEvent(new Event(INTELLIGENCE_FEEDBACK_CHANGED)); });
+    await bump();
     expect(result.current).toEqual([vote('a', 1)]);
     unmount();
   });

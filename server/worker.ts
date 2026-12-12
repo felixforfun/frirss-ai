@@ -2,6 +2,7 @@ import db from './db.js';
 import { decrypt } from './crypto.js';
 import { cacheEnabled, cacheKey, cacheSet, trimStreamJson } from './cache.js';
 import { fetchUpstream } from './routes/proxy.js';
+import { prewarmRankings } from './rankPrewarm.js';
 
 // Optional background sync (Model B): periodically pre-fetch each active user's
 // main streams (All / Unread / Starred) from FreshRSS and store them in the
@@ -70,6 +71,10 @@ async function runCycle(): Promise<void> {
       await Promise.all(users.slice(i, i + PARALLEL_USERS).map(syncUser));
     }
     if (users.length) console.log(`[sync] pre-cached ${users.length} active user(s)`);
+    // Ranking pre-warm: with warm vectors the Interesting view and the story
+    // rows are complete on open instead of filling in front of the reader.
+    // Runs after the stream sync so the two never compete for FreshRSS.
+    await prewarmRankings(users);
   } catch (e) {
     console.error('[sync] cycle error:', (e as Error).message);
   } finally {

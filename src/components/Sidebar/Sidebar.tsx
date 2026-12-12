@@ -6,6 +6,7 @@ import { openExternal } from '../../lib/openExternal';
 import { clampToViewport } from '../../lib/clampToViewport';
 import { useAuthStore } from '../../stores/authStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { homeEntryActive } from '../../lib/unreadScope';
 import { saveStartPage, clearStartPage, loadStartPage, targetsEqual, type StartPageTarget } from '../../lib/startPage';
 import { useLongPress } from '../../hooks/useLongPress';
@@ -197,6 +198,10 @@ export default function Sidebar() {
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
+    // A manual refresh is a rank-epoch boundary: the ranked list is
+    // recomputed once with everything that arrived (and any pending votes),
+    // then freezes again for the reading session.
+    useRankEpochStore.getState().bump();
   }
 
   // Drag & drop for categories

@@ -23,7 +23,7 @@ import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { rankInterestingArticles, type SavedArticleSignal } from '../../lib/intelligenceRanking';
 import { INTERESTING_ALGORITHM_STORAGE_KEY } from '../../hooks/useInterestingAlgorithm';
-import { INTELLIGENCE_FEEDBACK_CHANGED } from '../../hooks/useIntelligenceFeedback';
+import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import { getArticleFeedback, type ArticleFeedback } from '../../api/intelligence';
 
@@ -165,7 +165,8 @@ describe('ArticleList — Interesting algorithm choice', () => {
     expect(ranker).toHaveBeenCalledTimes(calls);
     const upvote: ArticleFeedback = { articleId: '1', url: '', title: 'Rust compiler', summary: '', content: '', sourceId: 'feed/a', vote: 1 };
     vi.mocked(getArticleFeedback).mockResolvedValueOnce([upvote]);
-    await act(async () => { window.dispatchEvent(new Event(INTELLIGENCE_FEEDBACK_CHANGED)); });
+    // Votes no longer re-sort live: they apply at the next rank epoch.
+    await act(async () => { useRankEpochStore.getState().bump(); });
     expect(ranker).toHaveBeenCalledTimes(calls + 1);
     expect(ranker.mock.calls.at(-1)![1]).toEqual([upvote]);
     expect(contextOfCall(-1).savedArticles?.map((saved) => saved.id)).toEqual(['x']);
