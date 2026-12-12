@@ -146,6 +146,13 @@ Further findings:
   region (0.70–0.79 stays *different* across publishers) is untouched.
   Motivated by the live Belgrad case: a second WELT dispatch measured
   0.749/0.755 against the NZZ/FAZ trio and appeared as a near-duplicate row.
+- **Mutual-best-match merge (approved 2026-12-12):** two SINGLETON articles
+  that are each other's most-similar editorial neighbour merge at ≥ 0.70
+  even below tau. The 0.70–0.79 rejection stands for raw similarity merges;
+  mutual tops are a stricter signal because a related-but-different
+  article's nearest neighbour is normally its own story's member. Recovered
+  live miss: TechXplore / Foreign Policy on the passport-database hack
+  (0.753, mutual tops, originally two separate rows).
 - **Liveblog caution (owner, 2026-12-11):** liveblogs cover a story as it
   develops — they merge into the story (FAZ Nahost liveblog: same-story at
   0.8832 and 0.7965) but their text updates continuously, so their embedding

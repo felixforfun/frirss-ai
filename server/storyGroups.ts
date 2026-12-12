@@ -83,6 +83,18 @@ const STORY_MAX_CONSECUTIVE_FAILURES = 8;
  */
 const STORY_ATTACH_TAU = 0.70;
 
+/**
+ * Mutual-best-match floor for the same closed band: two singleton articles
+ * that are EACH OTHER's most-similar editorial neighbour merge at ≥ 0.70
+ * even below TAU_STORY. The December 2026 labels rejected raw merges in the
+ * 0.70–0.79 band (11 related vs 0 same-story across publishers), but those
+ * pairs were similarity matches, not mutual tops — a related article's
+ * closest neighbour is usually its true story's member, not the other
+ * related piece. Measured live miss this recovers: TechXplore /
+ * Foreign Policy on the passport-database hack at 0.753, mutual tops.
+ */
+const STORY_MBM_TAU = 0.70;
+
 /** Aggressive aggregator demotion is intentionally NOT applied (Slashdot
  *  legitimately beat Ars Technica on completeness in validation); length
  *  and wire rules carry the choice instead. */
@@ -349,6 +361,35 @@ export async function computeStoryGroups(articles: StoryArticle[]): Promise<Stor
     }
   }
   const clusterIndex = clusterByAverageLinkage(similarity, TAU_STORY);
+
+  // Mutual-best-match merge for the closed band (see STORY_MBM_TAU): two
+  // SINGLETON articles that are each other's most-similar neighbour merge
+  // even below TAU_STORY. Mutual best-match is a much stricter signal than
+  // raw similarity — related-but-different articles usually both have their
+  // true story cluster scoring higher — so the 0.70–0.79 band stays closed
+  // for raw merges while genuine two-outlet pairs (the December calibration's
+  // known miss class, e.g. TechXplore/Foreign Policy at 0.753) come through.
+  // Mutual pairs are disjoint by construction (each member has one top),
+  // so the merges are independent; the singleton requirement keeps a pair
+  // from bridging two clusters the average linkage already grouped.
+  const topMatch = new Array<number>(embedded.length).fill(-1);
+  for (let i = 0; i < embedded.length; i++) {
+    let best = -1;
+    let bestSim = 0;
+    for (let j = 0; j < embedded.length; j++) {
+      if (j !== i && similarity[i][j] > bestSim) { bestSim = similarity[i][j]; best = j; }
+    }
+    topMatch[i] = best;
+  }
+  const clusterSizes = new Map<number, number>();
+  clusterIndex.forEach((cluster) => clusterSizes.set(cluster, (clusterSizes.get(cluster) ?? 0) + 1));
+  for (let i = 0; i < embedded.length; i++) {
+    const j = topMatch[i];
+    if (j < 0 || topMatch[j] !== i || similarity[i][j] < STORY_MBM_TAU) continue;
+    if (clusterIndex[i] === clusterIndex[j]) continue;
+    if ((clusterSizes.get(clusterIndex[i]) ?? 1) > 1 || (clusterSizes.get(clusterIndex[j]) ?? 1) > 1) continue;
+    clusterIndex[j] = clusterIndex[i];
+  }
 
   const clusterMembers = new Map<number, number[]>();
   embedded.forEach((_, index) => {

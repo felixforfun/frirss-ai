@@ -266,6 +266,47 @@ describe('computeStoryGroups', () => {
     expect(result.groups[0].origins).toBe(2);
   });
 
+  it('merges two singletons that are mutual best matches in the 0.70-0.79 band', async () => {
+    const a = article({ url: 'https://techxplore.com/passport', publisher: 'host:techxplore.com' });
+    const b = article({ url: 'https://foreignpolicy.com/passport', title: 'A story', content: 'A body, other outlet.', publisher: 'host:foreignpolicy.com' });
+    const c = article({ url: 'https://c.com/other', title: 'Different topic', content: 'Something else.', publisher: 'host:c.com' });
+    vectorFor(a.title, a.content, [1, 0, 0]);
+    vectorFor(b.title, b.content, [0.75, 0.6614, 0]); // cos(a, b) = 0.75, mutual tops
+    vectorFor(c.title, c.content, [0, 1, 0]); // cos < 0.70 to both
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.groups).toHaveLength(1);
+    const group = result.groups[0];
+    expect(group.members.sort()).toEqual([a.url, b.url].sort());
+    expect(group.origins).toBe(2);
+  });
+
+  it('does not merge a band pair that is not a mutual best match', async () => {
+    const a = article({ url: 'https://a.com/one', publisher: 'host:a.com' });
+    const b = article({ url: 'https://b.com/two', title: 'A story', content: 'A body, other outlet.', publisher: 'host:b.com' });
+    const c = article({ url: 'https://c.com/three', title: 'A story again', content: 'A body, third outlet.', publisher: 'host:c.com' });
+    vectorFor(a.title, a.content, [1, 0, 0]);
+    vectorFor(b.title, b.content, [0.75, 0.6614, 0]); // cos(a, b) = 0.75 — in the band
+    vectorFor(c.title, c.content, [0.2889, 0.9575, 0]); // cos(b, c) = 0.85: b's top is c, not a
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.groups).toHaveLength(1);
+    // b and c merge through the ordinary tau path; the non-mutual a stays out.
+    expect(result.groups[0].members.sort()).toEqual([b.url, c.url].sort());
+  });
+
+  it('does not merge a mutual pair below the mutual-best-match floor', async () => {
+    const a = article({ url: 'https://a.com/one', publisher: 'host:a.com' });
+    const b = article({ url: 'https://b.com/two', title: 'A story', content: 'A body, other outlet.', publisher: 'host:b.com' });
+    const c = article({ url: 'https://c.com/other', title: 'Different topic', content: 'Something else.', publisher: 'host:c.com' });
+    vectorFor(a.title, a.content, [1, 0, 0]);
+    vectorFor(b.title, b.content, [0.65, 0.76, 0]); // mutual tops at 0.65, below the floor
+    vectorFor(c.title, c.content, [0, 0, 1]);
+
+    const result = await computeStoryGroups([a, b, c]);
+    expect(result.groups).toHaveLength(0);
+  });
+
   it('reports missing vectors as partial and still groups the embedded subset', async () => {
     const a = article({ url: 'https://a.com/story', publisher: 'host:a.com' });
     const b = article({ url: 'https://b.com/story', title: 'A story', content: 'A body, with slightly different wording.', publisher: 'host:b.com' });
