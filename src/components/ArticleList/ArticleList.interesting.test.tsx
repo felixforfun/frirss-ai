@@ -39,6 +39,12 @@ const ranker = vi.mocked(rankInterestingArticles);
 const initial = { feed: useFeedStore.getState(), ui: useUiStore.getState() };
 const signal = (id: string): SavedArticleSignal => ({ id, title: `Saved ${id}`, summary: '', content: '', sourceId: 'feed/a', starred: true, readLater: false });
 const contextOfCall = (call: number) => ranker.mock.calls.at(call)![4]!;
+// Lets the article pool settle (ARTICLE_SETTLE_MS elapses, then the flush
+// act lets the settle-triggered publish fire before the assertions).
+const settleEpoch = async () => {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
+};
 
 function show(filter: 'interesting' | 'all', layoutMode: 'desktop' | 'mobile', savedArticleSignals: SavedArticleSignal[] | null = []) {
   useUiStore.setState({ layoutMode });
@@ -112,7 +118,7 @@ describe('ArticleList — Interesting algorithm choice', () => {
     expect(ranker).toHaveBeenCalledTimes(1);
   });
 
-  it('Intelligence Next adopts background context changes at the next re-rank, not mid-read', () => {
+  it('Intelligence Next adopts background context changes at the next re-rank, not mid-read', async () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
     show('interesting', 'desktop', null);
     expect(ranker).toHaveBeenCalledTimes(1);
@@ -131,14 +137,17 @@ describe('ArticleList — Interesting algorithm choice', () => {
     expect(contextOfCall(1).subscriptions?.map((feed) => feed.id)).toEqual(['feed/a', 'feed/b', 'feed/c']);
     // A later poll that changes the favourites waits as well…
     act(() => { useFeedStore.setState({ savedArticleSignals: [signal('x'), signal('y')] }); });
-    expect(ranker).toHaveBeenCalledTimes(2);
-    // …until the articles change, which re-ranks with everything current.
+    // …and so does a new article: nothing re-ranks mid-epoch.
     act(() => { useFeedStore.setState({ articles: [...useFeedStore.getState().articles, article('3', 'Telescope news', 'feed/c')] }); });
+    expect(ranker).toHaveBeenCalledTimes(2);
+    // The epoch's publish (once the article pool settles) ranks the full
+    // pool with everything current.
+    await settleEpoch();
     expect(ranker).toHaveBeenCalledTimes(3);
     expect(contextOfCall(2).savedArticles?.map((saved) => saved.id)).toEqual(['x', 'y']);
   });
 
-  it('a background reload that only renews an undated article\'s placeholder time does not re-rank', () => {
+  it('a background reload that only renews an undated article\'s placeholder time does not re-rank', async () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
     useUiStore.setState({ layoutMode: 'desktop' });
     const undated = (published: number): Article => ({ ...article('u', 'Undated note', 'feed/b'), published, publishedMissing: true });
@@ -151,8 +160,11 @@ describe('ArticleList — Interesting algorithm choice', () => {
     // silentRefresh re-normalises the page: new objects, and \`published\` = load time again.
     act(() => { useFeedStore.setState({ articles: [{ ...useFeedStore.getState().articles[0] }, undated(2_000)] }); });
     expect(ranker).toHaveBeenCalledTimes(1);
-    // A dated article whose date changes is still a change.
+    // A dated article whose date changes is held like every article change:
+    // nothing re-ranks mid-epoch; the epoch's publish ranks the refreshed pool.
     act(() => { useFeedStore.setState({ articles: [{ ...useFeedStore.getState().articles[0], published: 3_000 }, undated(3_000)] }); });
+    expect(ranker).toHaveBeenCalledTimes(1);
+    await settleEpoch();
     expect(ranker).toHaveBeenCalledTimes(2);
   });
 
@@ -160,13 +172,18 @@ describe('ArticleList — Interesting algorithm choice', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
     show('interesting', 'desktop', []); // loaded: the reader has no favourites yet
     await act(async () => {}); // let the initial feedback request settle
+    // The first epoch's fill publishes once the article pool has settled.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1000)); });
     const calls = ranker.mock.calls.length;
     act(() => { useFeedStore.setState({ savedArticleSignals: [signal('x')] }); });
     expect(ranker).toHaveBeenCalledTimes(calls);
     const upvote: ArticleFeedback = { articleId: '1', url: '', title: 'Rust compiler', summary: '', content: '', sourceId: 'feed/a', vote: 1 };
     vi.mocked(getArticleFeedback).mockResolvedValueOnce([upvote]);
-    // Votes no longer re-sort live: they apply at the next rank epoch.
-    await act(async () => { useRankEpochStore.getState().bump(); });
+    // Votes no longer re-sort live: they apply at the next rank epoch's publish.
+    await act(async () => {
+      useRankEpochStore.getState().bump();
+      await new Promise((resolve) => setTimeout(resolve, 100)); // let the epoch's publish fire
+    });
     expect(ranker).toHaveBeenCalledTimes(calls + 1);
     expect(ranker.mock.calls.at(-1)![1]).toEqual([upvote]);
     expect(contextOfCall(-1).savedArticles?.map((saved) => saved.id)).toEqual(['x']);

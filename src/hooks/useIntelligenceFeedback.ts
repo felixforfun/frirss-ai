@@ -11,9 +11,10 @@ export const INTELLIGENCE_FEEDBACK_CHANGED = 'frirss-intelligence-feedback-chang
  * A vote is saved to the backend immediately (the vote buttons keep their
  * instant local feedback), but the ranking does NOT re-sort mid-view: the
  * refresh happens at epoch boundaries — when the app is left or
- * backgrounded, or after a manual refresh — so the list never rearranges
- * while the reader is looking at it. The first load at mount still applies
- * immediately (that is the epoch's own fill).
+ * backgrounded, or after a manual refresh — and the response is applied in
+ * that epoch's single publish (ArticleList latches this value on the
+ * publish generation), so the list never rearranges while the reader is
+ * looking at it.
  *
  * Quick successive changes (vote, then undo) start overlapping requests
  * whose responses can arrive out of order. Only the most recent request may

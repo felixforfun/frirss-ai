@@ -97,6 +97,21 @@ const STORY_POLL_DELAY_MS = 8000;
 const STORY_POLL_TOTAL_MS = 10 * 60 * 1000;
 /** The acquisition layer asks for at most 300 candidates per cycle (rework §5 Phase 1.2). */
 const ACQUISITION_CAP = 300;
+/**
+ * The article pool "settles" once the loaded cohort has gone this long
+ * without changing — the signal that the opening page chain has arrived.
+ * Acquisitions wait for it, so each epoch fetches and ranks the full pool
+ * exactly once instead of re-sorting per arriving page.
+ */
+const ARTICLE_SETTLE_MS = 800;
+/**
+ * Hard cap on how long an epoch may fill before it publishes whatever is
+ * buffered. With pre-warmed data the fill settles in a couple of seconds;
+ * the cap only fires on slow nightly fills or stalled providers, where a
+ * partially ranked list beats a fallback-ordered one. The remainder stays
+ * buffered and applies at the next boundary.
+ */
+const RANK_FILL_PUBLISH_CAP_MS = 12000;
 
 // Per-view scroll position, kept across remounts (e.g. returning from an
 // article in 2-panel desktop, or any re-mount of the list).
@@ -935,35 +950,48 @@ export default function ArticleList() {
     ].join('\\u001f')).join('\\u001e') : ''),
     [articles, isInterestingView],
   );
-  // ── Rank epochs: the sort freezes while the reader is looking ─────────
-  // One epoch = one computation of the ranked list. Data arriving mid-epoch
-  // (votes, score/evidence/story polls) is collected and applied at the
-  // NEXT boundary — the reader returning to the app, or a manual refresh —
-  // so the list never rearranges while it is being read. The gates below
-  // say whether the epoch's initial fill has settled: while ANY channel is
-  // still filling (scores, evidence, story rows for the first time), data
-  // applies immediately as before — freezing a half-built list would strand
-  // the reader mid-fill.
+  // ── Rank epochs: the sort is computed exactly once per epoch ──────────
+  // One epoch = one publish of the ranked list. Everything a sort needs —
+  // semantic scores, external evidence, story rows — is BUFFERED while the
+  // epoch is open and applied in a single batch when the fill completes:
+  // every enabled channel settled, or the hard cap below expiring. The
+  // reader therefore sees at most ONE transition per epoch, right after
+  // opening the app, and never a re-sort while reading — including the
+  // initial fill, which used to apply live. Data that misses the publish
+  // (slow nightly embedding waves, evidence polls that outlive the cap)
+  // stays buffered and applies at the next boundary: the reader returning
+  // to the app, or a manual refresh.
   const rankEpoch = useRankEpochStore((state) => state.epoch);
   const fillGateRef = useRef({ scores: false, evidence: false, stories: false });
-  const fillSettled = useCallback(
-    () => fillGateRef.current.scores && fillGateRef.current.evidence && fillGateRef.current.stories,
-    [],
-  );
+  // One publish per epoch: fillPublishedRef flips on the first publish;
+  // later arrivals accumulate in the buffers below for the next boundary.
+  const fillPublishedRef = useRef(false);
+  const pendingScoresRef = useRef<SemanticScoresByUrl>({});
+  const heldCoverageRef = useRef<Record<string, CoverageEntry> | null>(null);
+  const heldStoryGroupsRef = useRef<StoryGroupsResponse | null>(null);
+  // Bumped on every publish: re-runs the ranked-order memo against the pool
+  // as it stands at publish time, even for algorithms whose state inputs
+  // did not change (Intelligence Next reads no scores or evidence).
+  const [fillGeneration, setFillGeneration] = useState(0);
   // The epoch's own content key: article changes (new arrivals, background
-  // content refreshes) are adopted during the fill, then held until the next
-  // boundary — new articles join at the bottom in the meantime.
+  // content refreshes) are held for the whole epoch — new articles join at
+  // the bottom in the meantime, and the publish ranks the full pool once.
+  // The latch initializes empty when the store has not loaded yet, so the
+  // FIRST real key of a session is adopted immediately (also for the cohort
+  // keys below); everything after that holds until the next boundary.
+  const adoptFirstContent = (adopted: string, latest: string) =>
+    !fillPublishedRef.current && !adopted && !!latest;
   const frozenRankingKey = useLatchedValue(
     interestingRankingKey,
     [rankEpoch, isInterestingView],
-    () => !fillSettled(),
+    adoptFirstContent,
   );
   const semanticNeeded = useMemo(
     () => needsSemanticScores(interestingAlgorithm, interestingRankingWeights),
     [interestingAlgorithm, interestingRankingWeights],
   );
   // Leaving or backgrounding the app ends the epoch: pending votes flush
-  // (useIntelligenceFeedback) and held data applies, so the next open is
+  // (useIntelligenceFeedback) and buffered data applies, so the next open is
   // fully sorted. Returning starts the next epoch the same way.
   useEffect(() => {
     const onVisibility = (): void => {
@@ -996,6 +1024,7 @@ export default function ArticleList() {
       evidence: externalSignalSources.length === 0,
       stories: !storyGroupsEnabled,
     };
+    fillPublishedRef.current = false;
   }, [rankEpoch, semanticNeeded, externalSignalSources.length, storyGroupsEnabled]);
   // Cohort identity is URL-based: a background content refresh must not
   // trigger provider requests, only a genuinely different candidate set.
@@ -1003,13 +1032,32 @@ export default function ArticleList() {
     () => (isInterestingView ? evidenceCohortKey(interestingPool.pool.slice(0, ACQUISITION_CAP)) : ''),
     [interestingPool, isInterestingView],
   );
+  // The displayed cohort, for story grouping in every view.
+  const storiesCohortKey = useMemo(
+    () => evidenceCohortKey((isInterestingView ? interestingPool.pool : articles).slice(0, ACQUISITION_CAP)),
+    [articles, interestingPool, isInterestingView],
+  );
+  // The article pool settles when its cohort has gone ARTICLE_SETTLE_MS
+  // without changing — the opening page chain (up to 300 articles) has
+  // arrived. Acquisitions wait for this and then run once against the full
+  // pool. At an epoch boundary with an unchanged cohort it is already true,
+  // so returning to the app pays no extra wait.
+  const [articlesSettled, setArticlesSettled] = useState(false);
+  useEffect(() => {
+    if (!storiesCohortKey) {
+      setArticlesSettled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setArticlesSettled(true), ARTICLE_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [storiesCohortKey]);
   // The acquisition's cohort key, frozen at epoch boundaries: mid-epoch
   // arrivals do not restart the evidence acquisition or clear what is on
   // screen; the (possibly changed) cohort is adopted at the next epoch.
   const frozenCohortKey = useLatchedValue(
     interestingCohortKey,
     [rankEpoch, isInterestingView],
-    () => !fillSettled(),
+    adoptFirstContent,
   );
   const acquisition = useMemo(
     () => (isInterestingView && externalSignalSources.length ? acquisitionKey(interestingAlgorithm, frozenCohortKey, externalSignalSources) : ''),
@@ -1023,19 +1071,48 @@ export default function ArticleList() {
   // without re-subscribing the effect to every render.
   const latestArticlesRef = useRef(articles);
   const evidenceRef = useRef<TimedEvidenceByUrl>({});
-  // Once the epoch's fill has settled, evidence updates accumulate in the
-  // ref only (the ranking reads it at the next epoch); `heldEvidence` marks
-  // state as stale so the next epoch's effect run flushes it.
-  const heldEvidenceRef = useRef(false);
-  const heldCoverageRef = useRef<Record<string, CoverageEntry> | null>(null);
+  // Evidence never touches state directly: it accumulates in the ref and
+  // reaches the ranker only through the epoch's single publish.
   const applyEvidence = useRef((updater: (prev: TimedEvidenceByUrl) => TimedEvidenceByUrl) => {
     evidenceRef.current = updater(evidenceRef.current);
-    if (fillSettled()) {
-      heldEvidenceRef.current = true;
-      return;
+  });
+  // The single publish of an epoch: applies every buffered channel in one
+  // commit, so the ranker recomputes exactly one new order.
+  const publishFill = useCallback(() => {
+    if (fillPublishedRef.current) return;
+    fillPublishedRef.current = true;
+    if (Object.keys(pendingScoresRef.current).length) {
+      const pending = pendingScoresRef.current;
+      pendingScoresRef.current = {};
+      setSemanticScores((current) => ({ ...current, ...pending }));
     }
     setExternalEvidence(evidenceRef.current);
-  });
+    if (heldCoverageRef.current) {
+      const coverage = heldCoverageRef.current;
+      heldCoverageRef.current = null;
+      setArticleCoverage(coverage);
+    }
+    if (heldStoryGroupsRef.current) {
+      const story = heldStoryGroupsRef.current;
+      heldStoryGroupsRef.current = null;
+      setStoryGroups(story);
+    }
+    setFillGeneration((generation) => generation + 1);
+  }, []);
+  // Publish as soon as every enabled channel has settled; the hard cap
+  // below covers channels stuck in long polls (nightly embedding waves,
+  // stalled providers).
+  const maybePublishFill = useCallback(() => {
+    const gates = fillGateRef.current;
+    if (gates.scores && gates.evidence && gates.stories) publishFill();
+  }, [publishFill]);
+  useEffect(() => {
+    const timer = window.setTimeout(publishFill, RANK_FILL_PUBLISH_CAP_MS);
+    return () => window.clearTimeout(timer);
+  // The cap restarts with the epoch and on settings changes (which reopen
+  // the gates mid-epoch); publishFill is stable.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rankEpoch, semanticNeeded, externalSignalSources.length, storyGroupsEnabled]);
   const publishedByUrlRef = useRef(new Map<string, number>());
   useEffect(() => {
     // Le pool plafonné (et non la liste brute) porte les cohortes de
@@ -1059,7 +1136,11 @@ export default function ArticleList() {
   useEffect(() => {
     if (!isInterestingView || !externalSignalSourcesKey) {
       // Algorithm without external signals (or left the view): drop evidence,
-      // it will be refetched when a signal-carrying algorithm returns.
+      // it will be refetched when a signal-carrying algorithm returns. The
+      // channel also settles here — off the Interesting view it never fills,
+      // and the story rows must still be able to publish on plain lists.
+      fillGateRef.current.evidence = true;
+      maybePublishFill();
       if (evidenceRef.current && Object.keys(evidenceRef.current).length) {
         applyEvidence.current(() => ({}));
         setArticleCoverage((current) => Object.keys(current).length ? {} : current);
@@ -1077,18 +1158,10 @@ export default function ArticleList() {
     }
     lastCohortRef.current = frozenCohortKey;
 
-    // Epoch boundary: publish everything the polls collected while the
-    // reader was reading (applyEvidence and coverage route to refs once the
-    // epoch's fill has settled).
-    if (heldEvidenceRef.current) {
-      heldEvidenceRef.current = false;
-      setExternalEvidence(evidenceRef.current);
-    }
-    if (heldCoverageRef.current) {
-      const held = heldCoverageRef.current;
-      heldCoverageRef.current = null;
-      setArticleCoverage(held);
-    }
+    // Wait for the article pool to settle before the first acquisition, so
+    // the epoch fetches the full cohort once. Re-running on articlesSettled
+    // takes the effect from waiting to acquiring.
+    if (!articlesSettled) return;
 
     const run = ++evidenceRunRef.current;
     const controller = new AbortController();
@@ -1132,8 +1205,7 @@ export default function ArticleList() {
           applyEvidence.current((previous) => mergeEvidence(previous, incoming, fetchedAt, publishedByUrlRef.current));
         }
         if (coverage) {
-          if (fillSettled()) heldCoverageRef.current = coverage.coverage;
-          else setArticleCoverage(coverage.coverage);
+          heldCoverageRef.current = coverage.coverage;
           // Publisher consensus is a signal source, not just a UI counter:
           // the coverage response carries the measured boost per article, so
           // it must land in the evidence map or the consensus slider (Custom)
@@ -1155,13 +1227,25 @@ export default function ArticleList() {
           useDiscoveryCoverageStore.getState().set(counts.measured, counts.candidates);
         }
         const pending = signals?.pending ?? [];
-        if (!pending.length) fillGateRef.current.evidence = true;
-        if (pending.length && Date.now() - startedAt < EXTERNAL_POLL_TOTAL_MS) {
+        if (!pending.length) {
+          fillGateRef.current.evidence = true;
+          maybePublishFill();
+        } else if (Date.now() - startedAt >= EXTERNAL_POLL_TOTAL_MS) {
+          // Poll budget spent with lookups still pending: settle anyway so
+          // the fill can publish; the stragglers apply at the next boundary.
+          fillGateRef.current.evidence = true;
+          maybePublishFill();
+        } else {
           const delay = EXTERNAL_POLL_DELAYS_MS[Math.min(attempt, EXTERNAL_POLL_DELAYS_MS.length - 1)];
           pollTimerRef.current = window.setTimeout(() => { void request(attempt + 1, startedAt); }, delay);
         }
       } catch {
-        // Aborted or network failure: the current evidence stands.
+        // Aborted or network failure: the current evidence stands. If the
+        // poll budget is spent, settle anyway so the fill can publish.
+        if (!controller.signal.aborted && Date.now() - startedAt >= EXTERNAL_POLL_TOTAL_MS) {
+          fillGateRef.current.evidence = true;
+          maybePublishFill();
+        }
       }
     };
     void request(0, Date.now());
@@ -1171,19 +1255,16 @@ export default function ArticleList() {
     };
   // The acquisition key (algorithm + frozen cohort + active sources) is the
   // only trigger; slider moves and content refreshes never reach the network
-  // here, and epoch boundaries re-run it to flush what accumulated.
+  // here, and epoch boundaries re-run it. articlesSettled lets the first run
+  // of an epoch wait for the article pool before fetching.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInterestingView, acquisition, externalSignalSourcesKey, frozenCohortKey, rankEpoch]);
-  const storiesCohortKey = useMemo(
-    () => evidenceCohortKey((isInterestingView ? interestingPool.pool : articles).slice(0, ACQUISITION_CAP)),
-    [articles, interestingPool, isInterestingView],
-  );
+  }, [isInterestingView, acquisition, externalSignalSourcesKey, frozenCohortKey, rankEpoch, articlesSettled]);
   // Story cohort, frozen like the evidence cohort: mid-epoch arrivals do
   // not restart the grouping; the epoch boundary adopts the new cohort.
   const frozenStoriesCohortKey = useLatchedValue(
     storiesCohortKey,
     [rankEpoch, isInterestingView],
-    () => !fillSettled(),
+    adoptFirstContent,
   );
   // Mobile browsers suspend JS timers while the tab is backgrounded; a poll
   // chain frozen mid-fill can then be torn down on resume (cohort drift) and
@@ -1207,15 +1288,17 @@ export default function ArticleList() {
   // cohort); polls while the server reports missing full-text vectors
   // (token-capped embedding waves fill the server cache over the first
   // minutes; vectors persist for a year, so later cohorts are near-free).
-  // Once the epoch's fill has settled, later responses are held and only
-  // published at the next boundary, so story rows never reshuffle rows the
+  // Responses never apply live: they buffer and reach the screen through
+  // the epoch's single publish, so story rows never reshuffle rows the
   // reader is looking at.
-  const heldStoryGroupsRef = useRef<StoryGroupsResponse | null>(null);
   const lastStoryCohortRef = useRef('');
   useEffect(() => {
-    if (!frozenStoriesCohortKey || !storyGroupsEnabled) {
+    if (!frozenStoriesCohortKey) return;
+    if (!storyGroupsEnabled) {
       heldStoryGroupsRef.current = null;
       setStoryGroups(null);
+      fillGateRef.current.stories = true;
+      maybePublishFill();
       return;
     }
     const cohortChanged = lastStoryCohortRef.current !== frozenStoriesCohortKey;
@@ -1223,13 +1306,10 @@ export default function ArticleList() {
     if (cohortChanged) {
       heldStoryGroupsRef.current = null;
       setStoryGroups(null);
-    } else if (heldStoryGroupsRef.current) {
-      // Epoch boundary on the same cohort: keep the held rows on screen and
-      // re-acquire silently beneath them.
-      setStoryGroups(heldStoryGroupsRef.current);
-    } else {
-      setStoryGroups(null);
     }
+    // Wait for the article pool to settle, like the evidence acquisition:
+    // group the full cohort once instead of re-collapsing per page.
+    if (!articlesSettled) return;
     const controller = new AbortController();
     const startedAt = Date.now();
     let timer: number | undefined;
@@ -1248,21 +1328,30 @@ export default function ArticleList() {
         });
         void getStoryGroups(pool.map(toStoryRequest), controller.signal).then((story) => {
           if (controller.signal.aborted) return;
-          if (fillSettled()) {
-            heldStoryGroupsRef.current = story;
+          heldStoryGroupsRef.current = story;
+          if (!story.missing.length) {
+            fillGateRef.current.stories = true;
+            maybePublishFill();
             return;
           }
-          setStoryGroups(story);
-          if (!story.missing.length) fillGateRef.current.stories = true;
-          if (story.missing.length && Date.now() - startedAt < STORY_POLL_TOTAL_MS) {
+          if (!fillPublishedRef.current && Date.now() - startedAt < STORY_POLL_TOTAL_MS) {
             request(attempt + 1);
+            return;
           }
+          // Poll budget spent, or the publish already happened: settle so
+          // the fill can complete; the remaining vectors arrive with a
+          // later cohort and apply at the next boundary.
+          fillGateRef.current.stories = true;
+          maybePublishFill();
         }).catch(() => {
           // Timeout or network failure: the server cache keeps every wave's
           // vectors, so the fill is resumable — retry within the budget.
-          if (!controller.signal.aborted && Date.now() - startedAt < STORY_POLL_TOTAL_MS) {
+          if (!controller.signal.aborted && !fillPublishedRef.current && Date.now() - startedAt < STORY_POLL_TOTAL_MS) {
             request(attempt + 1);
+            return;
           }
+          fillGateRef.current.stories = true;
+          maybePublishFill();
         });
       }, attempt === 0 ? 0 : STORY_POLL_DELAY_MS);
     };
@@ -1273,38 +1362,35 @@ export default function ArticleList() {
     };
   // Cohort-keyed like the other acquisitions; latestArticlesRef supplies
   // fresh articles at each poll (new items, resolved Techmeme canonicals).
-  // The enabled switch, the foreground-resume tick and the rank epoch are
-  // dependencies: turning grouping off stops the polls and drops the rows
-  // immediately, turning it on — the app coming back from mobile
-  // suspension, or an epoch boundary — restarts them.
+  // The enabled switch, the foreground-resume tick, the rank epoch and the
+  // article-pool settle signal are dependencies: turning grouping off stops
+  // the polls and drops the rows immediately, turning it on — the app coming
+  // back from mobile suspension, an epoch boundary, or the pool finishing
+  // its opening page chain — restarts them.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frozenStoriesCohortKey, storyGroupsEnabled, storyResumeTick, rankEpoch]);
+  }, [frozenStoriesCohortKey, storyGroupsEnabled, storyResumeTick, rankEpoch, articlesSettled]);
 
   // ── Semantic scores (soft balanced margin) ───────────────────────────
   // Fetched when the selected ranking uses them, at rank-epoch boundaries
-  // (rankEpoch, feedback flushes) and when the first articles arrive. Scores
-  // are kept when the influence slider goes back to 0 (raising it again is
-  // instant), never cleared on refetch. The server embeds bounded batches
-  // per request and reports the remainder as `missing`; polling continues
-  // until the list is fully scored — that IS the epoch's fill, applied
-  // live. Once the fill has settled, later score updates are held for the
-  // next boundary, so a fully ranked list never re-sorts mid-view; votes
-  // reach the scores the same way, through the next boundary's feedback
-  // flush.
-  const pendingScoresRef = useRef<SemanticScoresByUrl>({});
+  // (rankEpoch, feedback flushes) and once the article pool has settled.
+  // Scores are kept when the influence slider goes back to 0 (raising it
+  // again is instant), never cleared on refetch. The server embeds bounded
+  // batches per request and reports the remainder as `missing`; polling
+  // continues while the epoch is still open. Nothing applies live: scores
+  // accumulate in the buffer and reach the ranker through the epoch's
+  // single publish, so the list sorts exactly once per epoch; votes reach
+  // the scores the same way, through the next boundary's feedback flush.
   useEffect(() => {
     if (!isInterestingView || !semanticNeeded) {
       fillGateRef.current.scores = true;
+      maybePublishFill();
       return;
     }
+    // Wait for the article pool to settle, like the other channels: score
+    // the full cohort once instead of a new sort per arriving page.
+    if (!articlesSettled) return;
     let cancelled = false;
     let pollTimer: number | undefined;
-    // Epoch boundary: publish scores collected while the reader was reading.
-    if (Object.keys(pendingScoresRef.current).length) {
-      const pending = pendingScoresRef.current;
-      pendingScoresRef.current = {};
-      setSemanticScores((current) => ({ ...current, ...pending }));
-    }
     const request = (attempt: number, delay: number): void => {
       pollTimer = window.setTimeout(() => {
         if (cancelled) return;
@@ -1317,8 +1403,9 @@ export default function ArticleList() {
             if (attempt < SEMANTIC_REFERENCE_RETRY_LIMIT) {
               request(attempt + 1, Math.min(SEMANTIC_POLL_DELAY_MS * 2 ** attempt, 30000));
             } else {
-              // Never block the freeze on an unreachable provider.
+              // Never block the publish on an unreachable provider.
               fillGateRef.current.scores = true;
+              maybePublishFill();
             }
             return;
           }
@@ -1326,20 +1413,28 @@ export default function ArticleList() {
           // in case feedback or the provider becomes available.
           if (response.status === 'insufficient-feedback' || response.status === 'provider-unavailable') {
             if (attempt < SEMANTIC_POLL_LIMIT) request(attempt + 1, SEMANTIC_POLL_DELAY_MS);
-            else fillGateRef.current.scores = true;
+            else {
+              fillGateRef.current.scores = true;
+              maybePublishFill();
+            }
             return;
           }
-          // Merge: scores already known stay known; new ones are adopted —
-          // live while the epoch is still filling, held once it settled.
-          if (fillSettled()) {
-            pendingScoresRef.current = { ...pendingScoresRef.current, ...response.scores };
+          // Buffer: scores already known stay known; new ones join the
+          // epoch's single publish.
+          pendingScoresRef.current = { ...pendingScoresRef.current, ...response.scores };
+          if (!response.missing.length) {
+            fillGateRef.current.scores = true;
+            maybePublishFill();
             return;
           }
-          setSemanticScores((current) => ({ ...current, ...response.scores }));
-          if (!response.missing.length) fillGateRef.current.scores = true;
-          if (response.missing.length && attempt < SEMANTIC_POLL_LIMIT) {
+          if (!fillPublishedRef.current && attempt < SEMANTIC_POLL_LIMIT) {
             request(attempt + 1, SEMANTIC_POLL_DELAY_MS);
+            return;
           }
+          // Poll limit reached, or the publish already happened: settle so
+          // the fill can complete; the tail applies at the next boundary.
+          fillGateRef.current.scores = true;
+          maybePublishFill();
         }).catch(() => { /* network or server failure: the fallback ordering stands */ });
       }, delay);
     };
@@ -1349,11 +1444,21 @@ export default function ArticleList() {
       if (pollTimer !== undefined) window.clearTimeout(pollTimer);
     };
   // Triggered by epoch boundaries (rankEpoch), the feedback flush at those
-  // boundaries (intelligenceFeedback identity) and the first article load —
-  // NOT by every content change: mid-epoch arrivals have no scores yet and
-  // join the ranking at the next boundary.
+  // boundaries (intelligenceFeedback identity), the first article load and
+  // the pool settling — NOT by every content change: mid-epoch arrivals
+  // have no scores yet and join the ranking at the next boundary.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInterestingView, semanticNeeded, intelligenceFeedback, rankEpoch, articles.length > 0]);
+  }, [isInterestingView, semanticNeeded, intelligenceFeedback, rankEpoch, articles.length > 0, articlesSettled]);
+  // Votes reach the ranked memo only through the publish too: the feedback
+  // hook refetches at the boundary and its response lands a moment later —
+  // without this latch that arrival would be a second, separate re-sort
+  // ahead of the publish. Latching on fillGeneration applies the flushed
+  // votes in the publish's own commit.
+  const latchedFeedback = useLatchedValue(
+    intelligenceFeedback,
+    [fillGeneration],
+    () => false,
+  );
   // Intelligence Next also reads the subscriptions (id, title, folder labels,
   // feed and site URL) and the starred / read-later snapshot. A refresh rebuilds the subscription
   // array even when nothing changed, so the context is keyed by those fields
@@ -1378,7 +1483,7 @@ export default function ArticleList() {
   );
   const contextInputs = useLatchedValue(
     latestContextInputs,
-    [frozenRankingKey, intelligenceFeedback, interestingAlgorithm, isInterestingView],
+    [frozenRankingKey, fillGeneration, interestingAlgorithm, isInterestingView],
     contextSignalArrived,
   );
   const intelligenceContext = useMemo<IntelligenceContext>(() => {
@@ -1399,21 +1504,21 @@ export default function ArticleList() {
   );
   // La clé gelée (`frozenRankingKey`) est le signal d'invalidation, pas une
   // valeur lue : le rule ne peut pas la voir quand le pool passe par une
-  // ref. Suppression voulue. Le classement ne se relance plus qu'aux
-  // frontières d'époque et pendant le remplissage initial — plus jamais
-  // sous les yeux du lecteur.
+  // ref. Suppression voulue. Le classement ne se relance qu'aux frontières
+  // d'époque et à la publication de l'époque (`fillGeneration`) — plus
+  // jamais sous les yeux du lecteur.
   const rankedArticleKeys = useMemo(
     () => (isInterestingView
-      ? rankInterestingArticles(rankingPoolRef.current.pool, intelligenceFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
+      ? rankInterestingArticles(rankingPoolRef.current.pool, latchedFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
         .map(rankingIdentity)
       : NO_RANKED_KEYS),
     // `rankingPoolRef` lit le pool du rendu courant sans en être une
     // dépendance : le classement ne se relance que si ses ENTRÉES changent
-    // (votes, scores, preuves, époque) ou si la clé gelée est adoptée — pas
-    // quand le store remplace les objets (lu/non lu, étoile) — le classement
-    // s'hydrate ensuite par clé depuis le store vivant.
+    // (votes, scores, preuves, publication) ou à une frontière d'époque —
+    // pas quand le store remplace les objets (lu/non lu, étoile) — le
+    // classement s'hydrate ensuite par clé depuis le store vivant.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [frozenRankingKey, intelligenceFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores, rankingIdentity, isInterestingView],
+    [frozenRankingKey, fillGeneration, latchedFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores, rankingIdentity, isInterestingView],
   );
   const rankedArticles = useMemo(() => {
     if (!isInterestingView) return articles;
