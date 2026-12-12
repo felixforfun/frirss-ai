@@ -1,4 +1,5 @@
 import db from './db.js';
+import { decrypt } from './crypto.js';
 import { fetchUpstream } from './routes/proxy.js';
 import { resolveEmbeddingProvider } from './semanticEmbeddings.js';
 import { semanticEmbeddingsFor } from './semanticEmbeddingService.js';
@@ -117,7 +118,9 @@ async function embedMissing(
 async function prewarmUser(row: PrewarmRow): Promise<void> {
   const provider = resolveEmbeddingProvider();
   if (!provider) return;
-  const token = row.freshrss_token;
+  // The stored token is encrypted (worker.ts decrypts the same way); an
+  // undecrypted token would fetch a 401 and silently warm nothing.
+  const token = decrypt(row.freshrss_token);
   if (!token) return;
   const serverUrl = row.url.replace(/\/+$/, '');
 
