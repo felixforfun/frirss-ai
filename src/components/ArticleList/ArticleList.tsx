@@ -1204,9 +1204,14 @@ export default function ArticleList() {
     acquisitionControllerRef.current = controller;
     window.clearTimeout(pollTimerRef.current);
 
+    // `consensus` is a signal in the blend but never a /external-signals
+    // source: the server serves it from the /coverage endpoint below, and its
+    // whitelist rejects it (400) — which would leave this channel unsettled
+    // for the whole epoch and push every publish onto the hard cap.
+    const wireSources = externalSignalSources.filter((source) => source !== 'consensus');
     const request = async (attempt: number, startedAt: number): Promise<void> => {
       if (controller.signal.aborted || evidenceRunRef.current !== run) return;
-      const candidates = missingPairs(latestArticlesRef.current.slice(0, ACQUISITION_CAP), externalSignalSources, evidenceRef.current, Date.now());
+      const candidates = missingPairs(latestArticlesRef.current.slice(0, ACQUISITION_CAP), wireSources, evidenceRef.current, Date.now());
       const consensusWanted = externalSignalSources.includes('consensus');
       if (!candidates.length && attempt > 0) return;
       const byUrl = new Map(latestArticlesRef.current.map((article) => [article.url, article]));
@@ -1221,7 +1226,7 @@ export default function ArticleList() {
       try {
         const [signals, coverage] = await Promise.all([
           candidates.length
-            ? getExternalSignals(candidates.map(toSignalRequest), externalSignalSources, controller.signal)
+            ? getExternalSignals(candidates.map(toSignalRequest), wireSources, controller.signal)
             : Promise.resolve(null),
           consensusWanted
             ? getCoverage(candidates.map(toCoverageRequest), controller.signal).catch(() => null)
@@ -1273,10 +1278,16 @@ export default function ArticleList() {
           const delay = EXTERNAL_POLL_DELAYS_MS[Math.min(attempt, EXTERNAL_POLL_DELAYS_MS.length - 1)];
           pollTimerRef.current = window.setTimeout(() => { void request(attempt + 1, startedAt); }, delay);
         }
-      } catch {
-        // Aborted or network failure: the current evidence stands. If the
-        // poll budget is spent, settle anyway so the fill can publish.
-        if (!controller.signal.aborted && Date.now() - startedAt >= EXTERNAL_POLL_TOTAL_MS) {
+      } catch (error) {
+        // Aborted or network failure: the current evidence stands. A
+        // definitive client error (4xx) will not heal by retrying — settle
+        // the channel so the epoch publishes normally instead of riding the
+        // hard cap; the missing source stays neutral. Other failures settle
+        // once the poll budget is spent.
+        if (controller.signal.aborted) return;
+        const status = (error as { response?: { status?: number } } | undefined)?.response?.status;
+        if ((typeof status === 'number' && status >= 400 && status < 500)
+          || Date.now() - startedAt >= EXTERNAL_POLL_TOTAL_MS) {
           fillGateRef.current.evidence = true;
           maybePublishFill();
         }

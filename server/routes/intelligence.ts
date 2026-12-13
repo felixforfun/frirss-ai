@@ -168,16 +168,23 @@ interface SignalRequestArticle extends ExternalArticleInput { published?: number
  * Validate the request body. Contract v2 accepts up to 300 candidates and an
  * optional `published` timestamp (recency priority for rate-limited
  * providers); legacy v1 requests (no `version` field) stay capped at 80.
+ * Exported for tests.
  */
-function parseSignalRequest(body: { articles?: unknown; sources?: unknown; version?: unknown }):
+export function parseSignalRequest(body: { articles?: unknown; sources?: unknown; version?: unknown }):
   { error: 'invalid' } | { articles: SignalRequestArticle[]; sources: ExternalSource[]; version: 1 | 2 } {
   const version = body.version === 2 ? 2 : 1;
   const maxArticles = version === 2 ? MAX_CANDIDATES : 80;
   if (!Array.isArray(body.articles) || body.articles.length < 1 || body.articles.length > maxArticles
-    || !Array.isArray(body.sources) || body.sources.length < 1
-    || body.sources.some((source) => typeof source !== 'string' || !EXTERNAL_SOURCES.has(source as ExternalSource))) {
+    || !Array.isArray(body.sources) || body.sources.length < 1) {
     return { error: 'invalid' };
   }
+  // Tolerate sources the server does not look up (e.g. `consensus`, served by
+  // the /coverage endpoint): filter them out instead of rejecting the whole
+  // request, which would leave the client's evidence channel unsettled.
+  const sources = [...new Set(body.sources.filter(
+    (source): source is ExternalSource => typeof source === 'string' && EXTERNAL_SOURCES.has(source as ExternalSource),
+  ))];
+  if (!sources.length) return { error: 'invalid' };
   const articles: SignalRequestArticle[] = [];
   const seenUrls = new Set<string>();
   for (const raw of body.articles) {
@@ -195,7 +202,7 @@ function parseSignalRequest(body: { articles?: unknown; sources?: unknown; versi
     seenUrls.add(item.url);
     articles.push({ url: item.url, title: item.title, summary: item.summary, content: item.content, published });
   }
-  return { articles, sources: [...new Set(body.sources as ExternalSource[])], version };
+  return { articles, sources, version };
 }
 
 router.post('/external-signals', async (req, res) => {
