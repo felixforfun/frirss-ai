@@ -67,6 +67,15 @@ FriRSS follows [semantic versioning](https://semver.org/).
   liste avec suffisamment de pages vues (20 000 DE / 30 000 EN) et un pic
   d'au moins 3× la baseline hebdomadaire.
 
+## Corrections et améliorations
+
+- **SSO derrière un reverse proxy.** Le nginx interne du conteneur écrasait
+  `X-Forwarded-Proto` avec `$scheme` — toujours `http` sur le saut interne —
+  donc l'app construisait un `redirect_uri` en `http://…` et le fournisseur
+  OIDC (Pocket ID) refusait la connexion (`redirect_uri not registered`).
+  Le proto de l'amont passe désormais tel quel ; en accès direct sans amont,
+  on retombe sur `$scheme` comme avant.
+
 ## [1.4.12] - 2026-09-25
 
 ## Fonctionnalités
