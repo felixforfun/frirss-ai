@@ -29,6 +29,16 @@ export const DEFAULT_ROW_ACTIONS: RowActionSettings = {
   star: true, readLater: true, openSource: true, markRead: true,
 };
 
+/**
+ * Profil mobile par défaut : aucune icône d'action sur la ligne. Sur un
+ * écran étroit, les six contrôles (nom du flux, vote, étoile, à lire plus
+ * tard, ouvrir à la source, ✓) encombrent la ligne ; le profil mobile
+ * démarre épuré et le lecteur active ce qu'il veut dans Préférences.
+ */
+export const DEFAULT_ROW_ACTIONS_MOBILE: RowActionSettings = {
+  star: false, readLater: false, openSource: false, markRead: false,
+};
+
 export interface RowSlot {
   kind: RowActionKind;
   /**
@@ -71,11 +81,11 @@ export function rowActionSlots(
  * `settings[kind]` vaudrait `undefined` — donc faux — et l'icône disparaîtrait
  * sans que personne l'ait demandé.
  */
-export function normalizeRowActions(value: unknown): RowActionSettings {
+export function normalizeRowActions(value: unknown, defaults: RowActionSettings = DEFAULT_ROW_ACTIONS): RowActionSettings {
   const src = (value && typeof value === 'object' && !Array.isArray(value))
     ? value as Record<string, unknown>
     : {};
-  const out = { ...DEFAULT_ROW_ACTIONS };
+  const out = { ...defaults };
   for (const kind of ROW_ACTION_ORDER) {
     if (typeof src[kind] === 'boolean') out[kind] = src[kind] as boolean;
   }

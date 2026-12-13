@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { OfflineImagePreset, OfflineImageSized, OfflineImageSizes } from '../lib/offlineImages';
-import { normalizeRowActions, type RowActionKind, type RowActionSettings } from '../lib/rowActions';
+import { normalizeRowActions, DEFAULT_ROW_ACTIONS, DEFAULT_ROW_ACTIONS_MOBILE, type RowActionKind, type RowActionSettings } from '../lib/rowActions';
 import { normalizeUnreadScope, switchUnreadScope, unreadOnlyFor, type UnreadScope } from '../lib/unreadScope';
 import { DEFAULT_ARCHIVE_DOMAINS, normalizeArchiveDomains } from '../lib/archiveDomains';
 import { DEFAULT_CUSTOM_INTERESTING_WEIGHTS, normalizeCustomInterestingWeights, type CustomInterestingWeights } from '../lib/intelligenceRanking';
@@ -27,17 +27,24 @@ export interface DeviceDisplaySettings { feedName: boolean; feedIcons: boolean; 
 function loadDeviceDisplaySettings(device: 'mobile' | 'desktop'): DeviceDisplaySettings {
   const saved = loadJson<Partial<DeviceDisplaySettings>>(`frirss_display_${device}`, {});
   return {
-    feedName: typeof saved.feedName === 'boolean' ? saved.feedName : loadJson('frirss_showSourceInFeed', true),
+    // Mobile defaults: the row stays clean (feed name off, no icons, no
+    // voting); an explicit choice in the device profile always wins.
+    feedName: typeof saved.feedName === 'boolean' ? saved.feedName : device !== 'mobile' && loadJson('frirss_showSourceInFeed', true),
     feedIcons: typeof saved.feedIcons === 'boolean' ? saved.feedIcons : loadJson('frirss_showListFavicons', true),
     dateSeparators: typeof saved.dateSeparators === 'boolean' ? saved.dateSeparators : loadJson('frirss_showDateSeparators', true),
     serverBar: typeof saved.serverBar === 'boolean' ? saved.serverBar : loadJson('frirss_topbarVisible', true),
     layout: typeof saved.layout === 'string' && ['2', '3', 'grid'].includes(saved.layout) ? saved.layout : (localStorage.getItem('frirss_panelLayout') || '3'),
-    wrapTitles: saved.wrapTitles === true,
-    showArticleVoting: saved.showArticleVoting !== false,
+    // Two-line wrapped titles by default; an explicit off keeps one line.
+    wrapTitles: saved.wrapTitles !== false,
+    showArticleVoting: typeof saved.showArticleVoting === 'boolean' ? saved.showArticleVoting : device !== 'mobile',
     // Story grouping (server full-text clustering): on by default, opt-out here.
     storyGroups: saved.storyGroups !== false,
-    // Migrate the former global preference into both device profiles on first load.
-    rowActions: normalizeRowActions(saved.rowActions ?? loadJson('frirss_rowActions', null)),
+    // Migrate the former global preference into both device profiles on first
+    // load (desktop only: the mobile profile starts with its own clean default).
+    rowActions: normalizeRowActions(
+      saved.rowActions ?? (device === 'desktop' ? loadJson('frirss_rowActions', null) : null),
+      device === 'mobile' ? DEFAULT_ROW_ACTIONS_MOBILE : DEFAULT_ROW_ACTIONS,
+    ),
   };
 }
 

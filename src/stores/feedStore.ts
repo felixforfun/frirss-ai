@@ -1094,9 +1094,10 @@ export const useFeedStore = create<FeedState>()((set, get) => ({
   continuation: null,
   selectedFeed: null,
   selectedArticle: null,
-  // Honour the persisted per-feed "unread only" preference for the startup
-  // (landing / "all feeds") view.
-  filter: isUnreadOnly('') ? 'unread' : 'all',
+  // The app opens on the Interesting view, ranked by the default algorithm
+  // (Custom, unless the reader chose otherwise). The persisted per-feed
+  // "unread only" preference still wins for the startup view.
+  filter: isUnreadOnly('') ? 'unread' : 'interesting',
   homeEntry: 'all',
   loading: false,
   loadingMore: false,

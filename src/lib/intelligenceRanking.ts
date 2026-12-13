@@ -163,7 +163,7 @@ export const INTERESTING_ALGORITHMS: Array<{ value: InterestingAlgorithm; label:
 ];
 
 /** The default; also the fallback for a missing or unknown saved choice. */
-export const DEFAULT_INTERESTING_ALGORITHM: InterestingAlgorithm = 'current';
+export const DEFAULT_INTERESTING_ALGORITHM: InterestingAlgorithm = 'custom';
 
 export function isInterestingAlgorithm(value: unknown): value is InterestingAlgorithm {
   return INTERESTING_ALGORITHMS.some((algorithm) => algorithm.value === value);

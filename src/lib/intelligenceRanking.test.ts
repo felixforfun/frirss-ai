@@ -298,7 +298,7 @@ describe('correctness fixes for the existing term models', () => {
 
 describe('algorithm registry and selection contract', () => {
   it('keeps the default, the surviving methods, then lists external experiments', () => {
-    expect(DEFAULT_INTERESTING_ALGORITHM).toBe('current');
+    expect(DEFAULT_INTERESTING_ALGORITHM).toBe('custom');
     expect(INTERESTING_ALGORITHMS.map((a) => a.value)).toEqual([
       'current', 'microsoft-news', 'personal-news', 'intelligence-next',
       'gdelt', 'gdelt-github', 'gdelt-hn', 'hn-lob', 'all-four', 'custom', 'soft-balanced-margin',
@@ -307,13 +307,13 @@ describe('algorithm registry and selection contract', () => {
     for (const value of ['', 'Current', 'intelligence', null, undefined, 3]) expect(isInterestingAlgorithm(value)).toBe(false);
   });
 
-  it('falls back to Current for removed or unknown saved choices', () => {
+  it('falls back to the default for removed or unknown saved choices', () => {
     // The consolidation removed weighted-idf, synonyms, topics and combined;
     // stored preferences carrying those values fall back to the default.
     for (const removed of ['weighted-idf', 'synonyms', 'topics', 'combined']) {
       expect(isInterestingAlgorithm(removed)).toBe(false);
     }
-    expect(DEFAULT_INTERESTING_ALGORITHM).toBe('current');
+    expect(DEFAULT_INTERESTING_ALGORITHM).toBe('custom');
   });
 
   it('uses Intelligence Next as the base and lets measured evidence change nearby ranks (I5)', () => {

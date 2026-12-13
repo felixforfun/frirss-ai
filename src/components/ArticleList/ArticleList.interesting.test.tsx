@@ -77,7 +77,7 @@ describe('ArticleList — Interesting algorithm choice', () => {
   it('desktop: the toolbar offers Intelligence Next and remembers the choice', () => {
     show('interesting', 'desktop');
     const select = screen.getByRole('combobox', { name: 'articleList.rankingAlgorithmLabel' }) as HTMLSelectElement;
-    expect(select.value).toBe('current');
+    expect(select.value).toBe('custom');
     expect([...select.options].map((o) => o.value)).toContain('intelligence-next');
     fireEvent.change(select, { target: { value: 'intelligence-next' } });
     expect(localStorage.getItem(INTERESTING_ALGORITHM_STORAGE_KEY)).toBe('intelligence-next');
@@ -107,7 +107,8 @@ describe('ArticleList — Interesting algorithm choice', () => {
     expect([...select.options].map((o) => o.textContent)).toContain('Intelligence Next');
   });
 
-  it('existing algorithms get no context, so polls and feed edits do not re-rank them', () => {
+  it('Current and the other non-context algorithms get no context, so polls and feed edits do not re-rank them', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
     show('interesting', 'desktop');
     expect(ranker).toHaveBeenCalledTimes(1);
     expect(ranker.mock.calls[0][4]).toEqual({});

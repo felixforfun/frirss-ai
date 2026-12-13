@@ -10,9 +10,9 @@ afterEach(() => {
 });
 
 describe('useInterestingAlgorithm', () => {
-  it('defaults to the current algorithm', () => {
+  it('defaults to the Custom algorithm', () => {
     const { result } = renderHook(() => useInterestingAlgorithm());
-    expect(result.current[0]).toBe('current');
+    expect(result.current[0]).toBe('custom');
   });
 
   it('keeps every previously selectable choice, plus Intelligence Next', () => {
@@ -29,13 +29,13 @@ describe('useInterestingAlgorithm', () => {
   it('falls back to the default for an unknown stored value', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'removed-experiment');
     const { result } = renderHook(() => useInterestingAlgorithm());
-    expect(result.current[0]).toBe('current');
+    expect(result.current[0]).toBe('custom');
   });
 
   it('falls back to the default for a choice removed in the consolidation', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'weighted-idf');
     const { result } = renderHook(() => useInterestingAlgorithm());
-    expect(result.current[0]).toBe('current');
+    expect(result.current[0]).toBe('custom');
   });
 
   it('persists a choice across a remount', () => {
@@ -59,7 +59,7 @@ describe('useInterestingAlgorithm', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
     const { result } = renderHook(() => useInterestingAlgorithm());
-    expect(result.current[0]).toBe('current');
+    expect(result.current[0]).toBe('custom');
     act(() => result.current[1]('personal-news'));
     expect(result.current[0]).toBe('personal-news');
   });
