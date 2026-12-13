@@ -36,6 +36,30 @@ export async function removeArticleFeedback(articleId: string): Promise<void> {
   await backend.delete(`/feedback/${encodeURIComponent(articleId)}`);
 }
 
+/** One row per article the reader opened in the reader pane. */
+export interface ArticleOpen {
+  articleId: string;
+  url: string;
+  title: string;
+  summary: string;
+  content: string;
+  sourceId: string;
+  openCount?: number;
+  firstOpenedAt?: string;
+  lastOpenedAt?: string;
+}
+
+export async function getArticleOpens(): Promise<ArticleOpen[]> {
+  const { data } = await backend.get<{ opens: ArticleOpen[] }>('/opens');
+  return data.opens;
+}
+
+export async function recordArticleOpen(
+  open: Omit<ArticleOpen, 'openCount' | 'firstOpenedAt' | 'lastOpenedAt'>,
+): Promise<void> {
+  await backend.put('/opens', open);
+}
+
 export interface ExternalSignalArticle {
   url: string;
   title: string;

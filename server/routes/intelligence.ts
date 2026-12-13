@@ -35,9 +35,69 @@ for (const [column, definition] of [['summary', "TEXT NOT NULL DEFAULT ''"], ['c
   }
 }
 
+// Opens are the weakest engagement signal: one row per article the reader
+// opened in the reader pane. Re-opens bump the count and the timestamp but
+// never create a second example (the ranker dedupes by article ID anyway).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS intelligence_opens (
+    user_id INTEGER NOT NULL,
+    article_id TEXT NOT NULL,
+    article_url TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    source_id TEXT NOT NULL DEFAULT '',
+    open_count INTEGER NOT NULL DEFAULT 1,
+    first_opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, article_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_intelligence_opens_user_recent
+    ON intelligence_opens(user_id, last_opened_at DESC);
+`);
+
 function validText(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length <= max;
 }
+
+router.get('/opens', (req, res) => {
+  const rows = db.prepare(`
+    SELECT article_id AS articleId, article_url AS url, title, summary, content, source_id AS sourceId,
+           open_count AS openCount, first_opened_at AS firstOpenedAt, last_opened_at AS lastOpenedAt
+    FROM intelligence_opens WHERE user_id = ?
+    ORDER BY last_opened_at DESC LIMIT 200
+  `).all(req.user.id);
+  res.json({ opens: rows });
+});
+
+router.put('/opens', (req, res) => {
+  const body = req.body as Record<string, unknown>;
+  if (!validText(body.articleId, 512) || !body.articleId.trim()
+    || !validText(body.url, 4096) || !validText(body.title, 2000) || !validText(body.summary, 10000)
+    || !validText(body.content, 200000) || !validText(body.sourceId, 512)) {
+    return res.status(400).json({ error: 'Invalid article open', fields: {
+      articleId: typeof body.articleId === 'string' ? (body.articleId.trim().length ? 'ok' : 'empty') : 'invalid type',
+      url: typeof body.url === 'string' ? (body.url.length <= 4096 ? 'ok' : 'too long') : 'invalid type',
+      title: typeof body.title === 'string' ? (body.title.length <= 2000 ? 'ok' : 'too long') : 'invalid type',
+      summary: typeof body.summary === 'string' ? (body.summary.length <= 10000 ? 'ok' : 'too long') : 'invalid type',
+      content: typeof body.content === 'string' ? (body.content.length <= 200000 ? 'ok' : 'too long') : 'invalid type',
+      sourceId: typeof body.sourceId === 'string' ? (body.sourceId.length <= 512 ? 'ok' : 'too long') : 'invalid type',
+    } });
+  }
+
+  db.prepare(`
+    INSERT INTO intelligence_opens
+      (user_id, article_id, article_url, title, summary, content, source_id, open_count, first_opened_at, last_opened_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))
+    ON CONFLICT(user_id, article_id) DO UPDATE SET
+      article_url=excluded.article_url, title=excluded.title,
+      summary=excluded.summary, content=excluded.content, source_id=excluded.source_id,
+      open_count=intelligence_opens.open_count + 1, last_opened_at=datetime('now')
+  `).run(req.user.id, body.articleId.trim(), body.url, body.title, body.summary, body.content, body.sourceId);
+
+  res.json({ ok: true, articleId: body.articleId.trim() });
+});
 
 router.get('/feedback', (req, res) => {
   const rows = db.prepare(`

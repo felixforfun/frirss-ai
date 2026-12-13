@@ -9,6 +9,7 @@ import {
   type IntelligenceNextOverrides,
   type IntelligenceContext,
   type SavedArticleSignal,
+  type OpenedArticleSignal,
 } from './intelligenceNext';
 import { rankInterestingArticles } from './intelligenceRanking';
 
@@ -42,6 +43,9 @@ function vote(articleId: string, title: string, summary: string, value: 1 | -1, 
 
 function saved(id: string, title: string, summary: string, flags: { starred?: boolean; readLater?: boolean }): SavedArticleSignal {
   return { id, title, summary, content: summary, sourceId: 'feed/saved', starred: !!flags.starred, readLater: !!flags.readLater };
+}
+function opened(id: string, title: string, summary: string): OpenedArticleSignal {
+  return { id, title, summary, content: summary, sourceId: 'feed/opened' };
 }
 
 function feed(id: string, title: string, categories: string[] = [], site?: string): Subscription {
@@ -532,6 +536,49 @@ describe('Intelligence Next — starred and read-later', () => {
     const feedback = [vote('v', 'Tennis final', 'championship match', 1)];
     const allRead = items.map((item) => ({ ...item, read: true }));
     expect(rank(allRead, feedback)).toEqual(rank(items, feedback));
+  });
+});
+
+describe('Intelligence Next — opened articles', () => {
+  const telescope = () => [
+    article('astro', 'Telescope images distant galaxies', 'Astronomers capture galaxy clusters'),
+    ...fillerArticles(),
+  ];
+
+  it('uses opened articles as weak positive evidence', () => {
+    const context = { openedArticles: [opened('o', 'Telescope galaxies', 'astronomers capture clusters')] };
+    expect(rank(telescope(), [], context)[0]).toBe('astro');
+    expect(explanationOf(telescope(), [], 'astro', context).evidence.opened).toBeGreaterThan(0);
+  });
+
+  it('weights an open below read-later and a star', () => {
+    const items = telescope();
+    const once = explanationOf(items, [], 'astro', { openedArticles: [opened('o', 'Telescope galaxies', 'astronomers')] });
+    const later = explanationOf(items, [], 'astro', { savedArticles: [saved('s', 'Telescope galaxies', 'astronomers', { readLater: true })] });
+    const starred = explanationOf(items, [], 'astro', { savedArticles: [saved('s', 'Telescope galaxies', 'astronomers', { starred: true })] });
+    const upvoted = explanationOf(items, [vote('o', 'Telescope galaxies', 'astronomers', 1)], 'astro');
+    expect(once.score).toBeLessThan(later.score);
+    expect(later.score).toBeLessThan(starred.score);
+    expect(starred.score).toBeLessThan(upvoted.score);
+  });
+
+  it('lets a vote and a saved article on the same story replace the open', () => {
+    const items = telescope();
+    const context = { openedArticles: [opened('s', 'Telescope galaxies', 'astronomers capture clusters')] };
+    expect(explanationOf(items, [vote('s', 'Telescope galaxies', 'astronomers capture clusters', 1)], 'astro', context).evidence.opened).toBe(0);
+    expect(explanationOf(items, [], 'astro', {
+      ...context,
+      savedArticles: [saved('s', 'Telescope galaxies', 'astronomers capture clusters', { starred: true })],
+    }).evidence.opened).toBe(0);
+  });
+
+  it('counts copies of one opened story as one', () => {
+    const items = telescope();
+    const copy = (index: number) => opened(`open-${index}`, 'Telescope galaxies', 'astronomers capture clusters');
+    const once = explanationOf(items, [], 'astro', { openedArticles: [copy(0)] }).evidence.opened;
+    const many = explanationOf(items, [], 'astro', { openedArticles: Array.from({ length: INTELLIGENCE_NEXT_PARAMETERS.maxOpenedExamples }, (_, index) => copy(index)) }).evidence.opened;
+    expect(once).toBeGreaterThan(0);
+    expect(many).toBeCloseTo(once, 12);
   });
 });
 

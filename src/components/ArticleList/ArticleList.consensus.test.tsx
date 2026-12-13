@@ -11,6 +11,8 @@ vi.mock('../../api/intelligence', () => ({
   getArticleFeedback: vi.fn(() => Promise.resolve([])),
   setArticleFeedback: vi.fn(() => Promise.resolve()),
   removeArticleFeedback: vi.fn(() => Promise.resolve()),
+  getArticleOpens: vi.fn(() => Promise.resolve([])),
+  recordArticleOpen: vi.fn(() => Promise.resolve()),
   getExternalSignals: vi.fn(() => Promise.resolve({ version: 2, signals: {}, pending: [] })),
   getCoverage: vi.fn(() => Promise.resolve({
     status: 'ok',

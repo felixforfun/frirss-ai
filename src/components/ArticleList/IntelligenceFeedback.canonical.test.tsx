@@ -12,6 +12,8 @@ vi.mock('../../api/intelligence', () => ({
   getArticleFeedback: vi.fn(() => Promise.resolve([])),
   setArticleFeedback: vi.fn(() => Promise.resolve()),
   removeArticleFeedback: vi.fn(() => Promise.resolve()),
+  getArticleOpens: vi.fn(() => Promise.resolve([])),
+  recordArticleOpen: vi.fn(() => Promise.resolve()),
 }));
 
 import { setArticleFeedback, getArticleFeedback } from '../../api/intelligence';

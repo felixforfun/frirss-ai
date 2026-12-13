@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getArticleFeedback, type ArticleFeedback } from '../api/intelligence';
+import { getArticleFeedback, getArticleOpens, type ArticleFeedback, type ArticleOpen } from '../api/intelligence';
 import { useRankEpochStore } from '../stores/rankEpochStore';
 
 /** Dispatched by the vote buttons after a vote is saved or removed. */
@@ -39,4 +39,30 @@ export function useIntelligenceFeedback(): ArticleFeedback[] {
     };
   }, [epoch]);
   return feedback;
+}
+
+/**
+ * The reader's opened articles, adopted once per rank epoch — the same
+ * contract as the votes: recorded immediately when the reader pane opens,
+ * but only fetched (and published) at epoch boundaries, so the list never
+ * re-sorts mid-view because of the reader's own activity.
+ */
+export function useArticleOpens(): ArticleOpen[] {
+  const [opens, setOpens] = useState<ArticleOpen[]>([]);
+  const epoch = useRankEpochStore((state) => state.epoch);
+  useEffect(() => {
+    let active = true;
+    let latestRequest = 0;
+    const refresh = () => {
+      const request = ++latestRequest;
+      getArticleOpens()
+        .then((rows) => { if (active && request === latestRequest) setOpens(rows); })
+        .catch(() => { /* opens must never block reading */ });
+    };
+    refresh();
+    return () => {
+      active = false;
+    };
+  }, [epoch]);
+  return opens;
 }

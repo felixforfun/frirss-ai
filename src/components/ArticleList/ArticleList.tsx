@@ -43,7 +43,7 @@ import { noFocusOnPointer } from '../../lib/pointerFocus';
 import { prefersReducedMotion } from '../../lib/reducedMotion';
 import { staggerIndexes, rememberStagger } from '../../lib/rowStagger';
 import type { Article, Filter } from '../../types';
-import { useIntelligenceFeedback } from '../../hooks/useIntelligenceFeedback';
+import { useIntelligenceFeedback, useArticleOpens } from '../../hooks/useIntelligenceFeedback';
 import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { applyPriorityKeywords, matchPriorityKeyword } from '../../lib/priorityKeywords';
 import { capPerFeed, INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
@@ -52,7 +52,7 @@ import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
 } from '../../lib/intelligenceRanking';
-import { getCoverage, getExternalSignals, getSemanticScores, getStoryGroups, type CoverageEntry, type ExternalSignalArticle, type ExternalSignalsV2, type StoryGroup, type StoryGroupsResponse } from '../../api/intelligence';
+import { recordArticleOpen, getCoverage, getExternalSignals, getSemanticScores, getStoryGroups, type CoverageEntry, type ExternalSignalArticle, type ExternalSignalsV2, type StoryGroup, type StoryGroupsResponse } from '../../api/intelligence';
 import {
   acquisitionKey, cohortKey as evidenceCohortKey, coverageCounts, mergeEvidence, missingPairs, timedEvidenceFromStates,
   type TimedEvidenceByUrl,
@@ -69,6 +69,8 @@ interface IntelligenceContextInputs {
   subscriptionsKey: string;
   /** `null` until the starred / read-later lists have loaded once. */
   savedArticles: NonNullable<IntelligenceContext['savedArticles']> | null;
+  /** `null` until the opened-articles snapshot has loaded once. */
+  openedArticles: NonNullable<IntelligenceContext['openedArticles']> | null;
 }
 /**
  * A context signal that was missing has arrived: use it now rather than at the
@@ -77,7 +79,8 @@ interface IntelligenceContextInputs {
  */
 const contextSignalArrived = (adopted: IntelligenceContextInputs, latest: IntelligenceContextInputs) =>
   (adopted.subscriptionsKey === '[]' && latest.subscriptionsKey !== '[]')
-  || (adopted.savedArticles === null && latest.savedArticles !== null);
+  || (adopted.savedArticles === null && latest.savedArticles !== null)
+  || (adopted.openedArticles === null && latest.openedArticles !== null);
 const NO_RANKED_KEYS: string[] = [];
 
 /** Bounded resumable polling for pending semantic embedding batches. */
@@ -128,6 +131,19 @@ export default function ArticleList() {
   const { t } = useTranslation();
 
   const intelligenceFeedback = useIntelligenceFeedback();
+  const articleOpens = useArticleOpens();
+  /** Opens as ranking context, most recent first (the server's order); one entry per article. */
+  const openedArticleSignals = useMemo<NonNullable<IntelligenceContext['openedArticles']>>(
+    () => articleOpens.map((open) => ({
+      id: open.articleId,
+      title: open.title,
+      summary: open.summary,
+      content: open.content,
+      sourceId: open.sourceId,
+      openedAt: open.lastOpenedAt ? Date.parse(open.lastOpenedAt) || undefined : undefined,
+    })),
+    [articleOpens],
+  );
   const [interestingAlgorithm, setInterestingAlgorithm] = useInterestingAlgorithm();
   const interestingRankingWeights = useUiStore((s) => s.interestingRankingWeights);
   const priorityKeywords = useUiStore((s) => s.interestingPriorityKeywords);
@@ -301,6 +317,10 @@ export default function ArticleList() {
   }, [filter, selectedFeed, subscriptions, unreadCounts, infrequentFeedIds]);
 
   const listRef = useRef<HTMLDivElement>(null);
+  // Articles already recorded as opened in this session: the server upserts
+  // one row per article (re-opens only bump its count), so the client skips
+  // repeats within a session.
+  const openedOnceRef = useRef<Set<string>>(new Set());
 
   // ── Ouverture d'un article, avec morphing du titre ────────────────
   // Le titre de la ligne et celui du volet portent le même
@@ -312,6 +332,20 @@ export default function ArticleList() {
   // le nom ; sur mobile, `MobileStack` garde la liste montée derrière ET anime
   // déjà la navigation. Sans support navigateur, il ne se passe rien.
   const openArticle = useCallback((article: Article) => {
+    // Record the open for the opened-articles ranking signal, once per
+    // article per session; fire and forget — the signal must never delay
+    // opening the reader pane or surface an error.
+    if (article?.id && !openedOnceRef.current.has(article.id)) {
+      openedOnceRef.current.add(article.id);
+      recordArticleOpen({
+        articleId: article.id,
+        url: article.canonicalUrl || article.url || '',
+        title: article.title || '',
+        summary: article.summary || '',
+        content: article.content || '',
+        sourceId: article.sourceId || '',
+      }).catch(() => { /* best effort */ });
+    }
     const enabled = canMorph({
       listIsReplaced: isDesktop && (panelLayoutReplacesList),
       reducedMotion: prefersReducedMotion(),
@@ -1459,15 +1493,18 @@ export default function ArticleList() {
     [fillGeneration],
     () => false,
   );
-  // Intelligence Next also reads the subscriptions (id, title, folder labels,
-  // feed and site URL) and the starred / read-later snapshot. A refresh rebuilds the subscription
-  // array even when nothing changed, so the context is keyed by those fields
-  // only. Changes to either are not a reason to reshuffle the list the reader
-  // is looking at (the favourites are re-fetched on every poll), so they are
-  // adopted at the next re-rank that happens anyway — new or changed
-  // articles, a vote, another algorithm or view — or as soon as a signal
-  // first becomes available (e.g. subscriptions arriving after the articles).
-  const usesIntelligenceContext = isInterestingView && interestingAlgorithm === 'intelligence-next';
+  // Intelligence Next — and Custom, whose base IS Intelligence Next — also
+  // read the subscriptions (id, title, folder labels, feed and site URL), the
+  // starred / read-later snapshot and the opened-articles snapshot. A refresh
+  // rebuilds the subscription array even when nothing changed, so the context
+  // is keyed by those fields only. Changes to either are not a reason to
+  // reshuffle the list the reader is looking at (the favourites are re-fetched
+  // on every poll), so they are adopted at the next re-rank that happens
+  // anyway — new or changed articles, a vote, another algorithm or view — or
+  // as soon as a signal first becomes available (e.g. subscriptions arriving
+  // after the articles).
+  const usesIntelligenceContext = isInterestingView
+    && (interestingAlgorithm === 'intelligence-next' || interestingAlgorithm === 'custom');
   const rankingSubscriptionsKey = useMemo(
     () => (usesIntelligenceContext
       ? JSON.stringify(subscriptions.map((feed) => [
@@ -1478,8 +1515,8 @@ export default function ArticleList() {
   );
   const savedArticleSignals = useFeedStore((s) => s.savedArticleSignals);
   const latestContextInputs = useMemo<IntelligenceContextInputs>(
-    () => ({ subscriptionsKey: rankingSubscriptionsKey, savedArticles: savedArticleSignals }),
-    [rankingSubscriptionsKey, savedArticleSignals],
+    () => ({ subscriptionsKey: rankingSubscriptionsKey, savedArticles: savedArticleSignals, openedArticles: openedArticleSignals }),
+    [rankingSubscriptionsKey, savedArticleSignals, openedArticleSignals],
   );
   const contextInputs = useLatchedValue(
     latestContextInputs,
@@ -1496,6 +1533,7 @@ export default function ArticleList() {
         ...(url ? { url } : {}), ...(htmlUrl ? { htmlUrl } : {}),
       })),
       savedArticles: contextInputs.savedArticles ?? [],
+      openedArticles: contextInputs.openedArticles ?? [],
     };
   }, [usesIntelligenceContext, contextInputs]);
   const rankingIdentity = useCallback(

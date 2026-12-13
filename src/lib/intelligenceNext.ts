@@ -5,7 +5,8 @@
  * Every signal becomes a bounded piece of evidence in [0, 1]:
  *
  * - explicit votes (strong): similarity to upvoted / downvoted articles,
- * - starred and read-later articles (weak positive),
+ * - starred and read-later articles (weak positive), and articles the reader
+ *   opened (weakest positive),
  * - subscriptions (weak positive): every subscribed feed is a feed-level
  *   example, profiled from its recent articles plus its title and folders;
  *   an article is corroborated by the closest feeds of *other publishers*
@@ -56,11 +57,24 @@ export interface SavedArticleSignal {
   readLater: boolean;
 }
 
+/** Article the reader opened in the reader pane; the weakest engagement signal. */
+export interface OpenedArticleSignal {
+  id: string;
+  title: string;
+  summary: string;
+  content: string;
+  sourceId: string;
+  /** Unix ms of the most recent open, when known. */
+  openedAt?: number;
+}
+
 export interface IntelligenceContext {
   /** Current subscriptions. Articles from feeds not listed here get no subscription evidence. */
   subscriptions?: Subscription[];
   /** Snapshot of starred / read-later articles. Live flags on candidates take precedence. */
   savedArticles?: SavedArticleSignal[];
+  /** Snapshot of recently opened articles. Weakest positive evidence; an article with a vote or a saved snapshot wins. */
+  openedArticles?: OpenedArticleSignal[];
 }
 
 /** Every tunable used by Intelligence Next, in one place. Heuristic, not fitted. */
@@ -75,6 +89,7 @@ export const INTELLIGENCE_NEXT_PARAMETERS = Object.freeze({
   // Example evidence (votes, saved articles)
   maxExplicitExamples: 1000,
   maxSavedExamples: 400,
+  maxOpenedExamples: 200,
   /** Distinct examples that can support one candidate. */
   nearestExamples: 8,
   exampleAggregation: 'best-support' as ExampleAggregation,
@@ -102,6 +117,8 @@ export const INTELLIGENCE_NEXT_PARAMETERS = Object.freeze({
   upvoteWeight: 1,
   downvoteWeight: 1.5,
   savedWeight: 0.35,
+  /** Opens carry the snapshot's strength 1 at this weight: interest, but the cheapest signal (title-bait clicks, skims). */
+  openedWeight: 0.15,
   subscriptionWeight: 0.2,
   ownFeedWeight: 0.1,
   freshnessHalfLifeHours: 72,
@@ -172,6 +189,7 @@ export interface IntelligenceNextExplanation {
     upvote: number;
     downvote: number;
     saved: number;
+    opened: number;
     subscription: number;
     ownFeed: number;
     freshness: number;
@@ -180,6 +198,7 @@ export interface IntelligenceNextExplanation {
   strongestUpvote: EvidenceMatch | null;
   strongestDownvote: EvidenceMatch | null;
   strongestSaved: EvidenceMatch | null;
+  strongestOpened: EvidenceMatch | null;
   strongestFeedId: string | null;
 }
 
@@ -425,10 +444,11 @@ function aggregateSupport(similarities: number[], S: Settings): number {
 
 // ── Example evidence (votes and saved articles) ─────────────────────────
 
-type ExampleKind = 0 | 1 | 2; // upvote, downvote, saved
+type ExampleKind = 0 | 1 | 2 | 3; // upvote, downvote, saved, opened
 const UPVOTE: ExampleKind = 0;
 const DOWNVOTE: ExampleKind = 1;
 const SAVED: ExampleKind = 2;
+const OPENED: ExampleKind = 3;
 
 interface Example {
   kind: ExampleKind;
@@ -443,8 +463,8 @@ interface Example {
 
 interface NearestEvidence {
   /** Similarities of the distinct examples that count, strongest first. */
-  values: [number[], number[], number[]];
-  best: [EvidenceMatch | null, EvidenceMatch | null, EvidenceMatch | null];
+  values: [number[], number[], number[], number[]];
+  best: [EvidenceMatch | null, EvidenceMatch | null, EvidenceMatch | null, EvidenceMatch | null];
 }
 
 /**
@@ -501,8 +521,8 @@ function createExampleMatcher(examples: Example[], S: Settings) {
         accumulator[index] += weight * exampleWeight;
       }
     }
-    const top: [number[], number[], number[]] = [[], [], []];
-    const topIndexes: [number[], number[], number[]] = [[], [], []];
+    const top: [number[], number[], number[], number[]] = [[], [], [], []];
+    const topIndexes: [number[], number[], number[], number[]] = [[], [], [], []];
     for (const index of touched) {
       const example = examples[index];
       const similarity = Math.min(1, accumulator[index]) * example.strength;
@@ -520,8 +540,8 @@ function createExampleMatcher(examples: Example[], S: Settings) {
       }
     }
     touched.length = 0;
-    const result: NearestEvidence = { values: [[], [], []], best: [null, null, null] };
-    for (const kind of [UPVOTE, DOWNVOTE, SAVED]) {
+    const result: NearestEvidence = { values: [[], [], [], []], best: [null, null, null, null] };
+    for (const kind of [UPVOTE, DOWNVOTE, SAVED, OPENED]) {
       const counted: number[] = [];
       topIndexes[kind].forEach((index, position) => {
         if (counted.length >= S.nearestExamples) return;
@@ -827,6 +847,28 @@ export function explainIntelligenceNext(
     addSaved(item, item.id, item.sourceId, item.title, item.summary, item.content, savedStrength(!!item.starred, !!item.readLater, S));
   }
 
+  // Opened articles: the weakest engagement signal, snapshot only (an open
+  // happens on an unread article, which then leaves the unread pool, so a
+  // live candidate flag would be meaningless). The snapshot is most recent
+  // first; an article with a vote or a saved snapshot wins over its open.
+  const openedSeen = new Set<string>();
+  let openedCount = 0;
+  for (const item of context.openedArticles ?? []) {
+    if (!item) continue;
+    const id = typeof item.id === 'string' ? item.id : '';
+    if (openedCount >= S.maxOpenedExamples) break;
+    if (id && (directVotes.has(id) || savedSeen.has(id) || openedSeen.has(id))) continue;
+    const terms = documentTerms(item, item.title, item.summary, item.content);
+    const vector = weightVector(terms, corpus);
+    if (!vector.size) continue;
+    if (id) openedSeen.add(id);
+    openedCount++;
+    examples.push({
+      kind: OPENED, strength: 1, articleId: id, title: String(item.title ?? ''), titleTerms: terms.title,
+      sourceId: typeof item.sourceId === 'string' ? item.sourceId : '', vector,
+    });
+  }
+
   const publishedTimes = publicationTimes(articles);
   const nearest = createExampleMatcher(examples, S);
   const subscriptions = subscriptionEvidence(articles, vectors, context.subscriptions, corpus, publishedTimes, S);
@@ -837,12 +879,14 @@ export function explainIntelligenceNext(
     const upvote = directVote === 1 ? 1 : aggregateSupport(evidence.values[UPVOTE], S);
     const downvote = aggregateSupport(evidence.values[DOWNVOTE], S);
     const saved = Math.max(directSaved[index], aggregateSupport(evidence.values[SAVED], S));
+    const opened = aggregateSupport(evidence.values[OPENED], S);
     const subscription = subscriptions.values[index];
     const ownFeed = subscriptions.own[index];
     const freshness = freshnessOf(publishedTimes[index], now, S);
     // Very short texts match by accident; their positive evidence counts less.
     const confidence = directVote === 1 ? 1 : Math.min(1, vectors[index].size / S.confidenceTerms);
     const positive = confidence * (S.upvoteWeight * upvote + S.savedWeight * saved
+      + S.openedWeight * opened
       + S.subscriptionWeight * subscription + S.ownFeedWeight * ownFeed);
     // A vote on the article itself is decisive: an upvoted article is not
     // pushed down for resembling something else the reader disliked, and a
@@ -857,10 +901,11 @@ export function explainIntelligenceNext(
       tier,
       score: Number.isFinite(score) ? score : 0,
       directVote,
-      evidence: { upvote, downvote, saved, subscription, ownFeed, freshness, confidence },
+      evidence: { upvote, downvote, saved, opened, subscription, ownFeed, freshness, confidence },
       strongestUpvote: evidence.best[UPVOTE],
       strongestDownvote: evidence.best[DOWNVOTE],
       strongestSaved: evidence.best[SAVED],
+      strongestOpened: evidence.best[OPENED],
       strongestFeedId: subscriptions.strongestFeed[index],
     };
     return { index, explanation };
