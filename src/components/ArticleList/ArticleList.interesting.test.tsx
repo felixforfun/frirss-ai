@@ -360,3 +360,61 @@ describe('ArticleList — feed boosts', () => {
     expect(ranker).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ArticleList — persisted ranked order', () => {
+  const identity = (a: Article) => `${a.id}\\u001f${a.url}\\u001f${a.title}`;
+  const titles = () => [...document.querySelectorAll('.article-card__title, .article-title')].map((node) => node.textContent);
+  const weightsKey = () => JSON.stringify(useUiStore.getState().interestingRankingWeights);
+  const store = (snapshot: unknown) => localStorage.setItem('frirss_lastRankedOrder', JSON.stringify(snapshot));
+
+  it('replays the persisted published order instead of ranking from empty state on remount', async () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    store({ algorithm: 'intelligence-next', weightsKey: weightsKey(), keys: [identity(article('2', 'Garden tips', 'feed/b')), identity(article('1', 'Rust compiler'))] });
+    show('interesting', 'desktop', []);
+    // Freeze-frame: the epoch has not published yet, so the last published
+    // order is shown and the ranker is not consulted at all.
+    expect(ranker).not.toHaveBeenCalled();
+    expect(titles()).toEqual(['Garden tips', 'Rust compiler']);
+    // The epoch's publish re-ranks with fresh state and re-persists the order.
+    await settleEpoch();
+    expect(ranker).toHaveBeenCalledTimes(1);
+    const stored = JSON.parse(localStorage.getItem('frirss_lastRankedOrder')!);
+    expect(stored.algorithm).toBe('intelligence-next');
+    expect(stored.weightsKey).toBe(weightsKey());
+    expect([...stored.keys].sort()).toEqual([identity(article('1', 'Rust compiler')), identity(article('2', 'Garden tips', 'feed/b'))].sort());
+  });
+
+  it('drifted weights invalidate the persisted order: the ranker runs immediately', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    store({ algorithm: 'intelligence-next', weightsKey: '{"drifted":true}', keys: [identity(article('2', 'Garden tips', 'feed/b'))] });
+    show('interesting', 'desktop', []);
+    expect(ranker).toHaveBeenCalledTimes(1);
+  });
+
+  it('a persisted order from another algorithm is ignored', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    store({ algorithm: 'custom', weightsKey: weightsKey(), keys: [identity(article('2', 'Garden tips', 'feed/b'))] });
+    show('interesting', 'desktop', []);
+    expect(ranker).toHaveBeenCalledTimes(1);
+  });
+
+  it('stale keys disappear from the replay and unknown articles join at the bottom', async () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    store({
+      algorithm: 'intelligence-next',
+      weightsKey: weightsKey(),
+      keys: [identity(article('9', 'Gone article')), identity(article('2', 'Garden tips', 'feed/b')), identity(article('1', 'Rust compiler'))],
+    });
+    useUiStore.setState({ layoutMode: 'desktop' });
+    useFeedStore.setState({
+      filter: 'interesting', loading: false, selectedFeed: null, searchQuery: '', savedArticleSignals: [], subscriptions: feeds,
+      articles: [article('1', 'Rust compiler'), article('2', 'Garden tips', 'feed/b'), article('3', 'Telescope news', 'feed/c')],
+    });
+    render(<ArticleList />);
+    expect(ranker).not.toHaveBeenCalled();
+    // '9' is gone from the pool; '3' arrived after the snapshot and trails.
+    expect(titles()).toEqual(['Garden tips', 'Rust compiler', 'Telescope news']);
+    await settleEpoch();
+    expect(ranker).toHaveBeenCalledTimes(1);
+  });
+});

@@ -83,6 +83,36 @@ const contextSignalArrived = (adopted: IntelligenceContextInputs, latest: Intell
   || (adopted.openedArticles === null && latest.openedArticles !== null);
 const NO_RANKED_KEYS: string[] = [];
 
+/**
+ * The last published ranked order, persisted so a remount (the reader pane
+ * replacing the list in the 2-pane / grid layouts, a fresh tab) first-paints
+ * the order the reader was last looking at instead of an un-personalized base
+ * order that the epoch's publish then re-sorts under them. Written at every
+ * publish; restored only while the epoch has not published yet AND the
+ * algorithm and weights still match — a slider move or algorithm switch must
+ * re-rank immediately, as before.
+ */
+interface PersistedRankedOrder {
+  algorithm: string;
+  /** JSON of the ranking weights at publish time; a changed shape invalidates the order. */
+  weightsKey: string;
+  keys: string[];
+}
+const RANKED_ORDER_STORAGE_KEY = 'frirss_lastRankedOrder';
+/** localStorage holds strings; ~600 identities keep the payload well under the quota. */
+const RANKED_ORDER_MAX_KEYS = 600;
+const loadPersistedRankedOrder = (): PersistedRankedOrder | null => {
+  try {
+    const raw = localStorage.getItem(RANKED_ORDER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedRankedOrder;
+    if (!parsed || typeof parsed.algorithm !== 'string' || typeof parsed.weightsKey !== 'string' || !Array.isArray(parsed.keys)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
 /** Bounded resumable polling for pending semantic embedding batches. */
 const SEMANTIC_POLL_LIMIT = 12;
 const SEMANTIC_POLL_DELAY_MS = 2000;
@@ -1024,6 +1054,13 @@ export default function ArticleList() {
     () => needsSemanticScores(interestingAlgorithm, interestingRankingWeights),
     [interestingAlgorithm, interestingRankingWeights],
   );
+  // Identity of the weight settings: the persisted order (see `restoredRankedOrderRef`)
+  // is only restored while these are unchanged — a slider move must re-rank
+  // immediately, not replay the previous order.
+  const rankingWeightsKey = useMemo(
+    () => JSON.stringify(interestingRankingWeights),
+    [interestingRankingWeights],
+  );
   // Leaving or backgrounding the app ends the epoch: pending votes flush
   // (useIntelligenceFeedback) and buffered data applies, so the next open is
   // fully sorted. Returning starts the next epoch the same way.
@@ -1551,24 +1588,60 @@ export default function ArticleList() {
     (article: Article) => `${article.id}\\u001f${article.url}\\u001f${article.title}`,
     [],
   );
+  // The last published order, read once per mount. A remount (the reader pane
+  // replacing the list in the 2-pane / grid layouts) starts from empty
+  // ranking state and would first-paint an un-personalized base order that the
+  // epoch's publish then re-sorts under the reader; replaying the persisted
+  // order makes that first paint the order they were last looking at.
+  const restoredRankedOrderRef = useRef<PersistedRankedOrder | null | undefined>(undefined);
+  if (restoredRankedOrderRef.current === undefined) restoredRankedOrderRef.current = loadPersistedRankedOrder();
   // La clé gelée (`frozenRankingKey`) est le signal d'invalidation, pas une
   // valeur lue : le rule ne peut pas la voir quand le pool passe par une
   // ref. Suppression voulue. Le classement ne se relance qu'aux frontières
   // d'époque et à la publication de l'époque (`fillGeneration`) — plus
   // jamais sous les yeux du lecteur.
   const rankedArticleKeys = useMemo(
-    () => (isInterestingView
-      ? rankInterestingArticles(rankingPoolRef.current.pool, latchedFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
-        .map(rankingIdentity)
-      : NO_RANKED_KEYS),
+    () => {
+      if (!isInterestingView) return NO_RANKED_KEYS;
+      // Freeze-frame until the epoch's first publish: replay the persisted
+      // published order (remounts, boundary renders) instead of ranking the
+      // pool from empty state. Only while algorithm and weights are unchanged
+      // — those changes must re-rank immediately. Stale keys are harmless:
+      // `rankedArticles` hydrates by identity and appends unknown articles.
+      const restored = restoredRankedOrderRef.current;
+      if (!fillPublishedRef.current && restored
+        && restored.algorithm === interestingAlgorithm
+        && restored.weightsKey === rankingWeightsKey) {
+        return restored.keys;
+      }
+      return rankInterestingArticles(rankingPoolRef.current.pool, latchedFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
+        .map(rankingIdentity);
+    },
     // `rankingPoolRef` lit le pool du rendu courant sans en être une
     // dépendance : le classement ne se relance que si ses ENTRÉES changent
     // (votes, scores, preuves, publication) ou à une frontière d'époque —
     // pas quand le store remplace les objets (lu/non lu, étoile) — le
     // classement s'hydrate ensuite par clé depuis le store vivant.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [frozenRankingKey, fillGeneration, latchedFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores, rankingIdentity, isInterestingView],
+    [frozenRankingKey, fillGeneration, latchedFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, rankingWeightsKey, semanticScores, rankingIdentity, isInterestingView],
   );
+  // Persist the published order for the next mount's freeze-frame. The guard
+  // keeps pre-publish renders (which replay the persisted order) from writing
+  // it back; publishes and explicit re-ranks (weights, algorithm) land here
+  // after their own publish.
+  useEffect(() => {
+    if (!isInterestingView || !fillPublishedRef.current || rankedArticleKeys.length === 0) return;
+    const snapshot: PersistedRankedOrder = {
+      algorithm: interestingAlgorithm,
+      weightsKey: rankingWeightsKey,
+      keys: rankedArticleKeys.slice(0, RANKED_ORDER_MAX_KEYS),
+    };
+    try {
+      localStorage.setItem(RANKED_ORDER_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Quota or privacy mode: the freeze-frame is simply unavailable next mount.
+    }
+  }, [rankedArticleKeys, isInterestingView, interestingAlgorithm, rankingWeightsKey]);
   const rankedArticles = useMemo(() => {
     if (!isInterestingView) return articles;
     const currentByKey = new Map(interestingPool.pool.map((article) => [rankingIdentity(article), article]));
