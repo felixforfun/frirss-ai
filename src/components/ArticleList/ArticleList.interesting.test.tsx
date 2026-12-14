@@ -28,8 +28,8 @@ import { INTERESTING_ALGORITHM_STORAGE_KEY } from '../../hooks/useInterestingAlg
 import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import { getArticleFeedback, type ArticleFeedback } from '../../api/intelligence';
-import { resetSessionRankCache } from '../../lib/rankSessionCache';
-import { RANKED_ORDER_REPLAY_TTL_MS } from '../../lib/rankedOrderSnapshot';
+
+import { RANK_INPUTS_TTL_MS } from '../../lib/rankInputsCache';
 
 const article = (id: string, title: string, sourceId = 'feed/a'): Article => ({
   id, title, summary: title, content: `<p>${title}</p>`, author: '', url: `https://example.com/${id}`,
@@ -67,14 +67,12 @@ function show(filter: 'interesting' | 'all', layoutMode: 'desktop' | 'mobile', s
 beforeEach(() => {
   ranker.mockClear();
   localStorage.clear();
-  resetSessionRankCache();
 });
 afterEach(() => {
   cleanup();
   useFeedStore.setState(initial.feed, true);
   useUiStore.setState(initial.ui, true);
   localStorage.clear();
-  resetSessionRankCache();
 });
 
 describe('ArticleList — Interesting algorithm choice', () => {
@@ -365,100 +363,141 @@ describe('ArticleList — feed boosts', () => {
   });
 });
 
-describe('ArticleList — persisted ranked order', () => {
-  const identity = (a: Article) => `${a.id}\\u001f${a.url}\\u001f${a.title}`;
+describe('ArticleList — persisted ranking inputs', () => {
   const titles = () => [...document.querySelectorAll('.article-card__title, .article-title')].map((node) => node.textContent);
-  const weightsKey = () => JSON.stringify(useUiStore.getState().interestingRankingWeights);
-  const store = (snapshot: unknown) => localStorage.setItem('frirss_lastRankedOrder', JSON.stringify(snapshot));
-  /** A snapshot written `agoMs` ago — v2 carries its publish time. */
-  const storedAgo = (agoMs: number, keys: string[]) => ({
-    version: 2,
-    algorithm: 'intelligence-next',
-    weightsKey: weightsKey(),
-    savedAt: Date.now() - agoMs,
-    keys,
+  const consensusFor = () => ({
+    state: 'measured' as const,
+    value: 0.9,
+    source: 'consensus' as const,
+    fetchedAt: Date.now(),
+  });
+  const storedInputs = (over: Record<string, unknown> = {}) => ({
+    version: 3,
+    savedAt: Date.now(),
+    serverId: '',
+    semantic: false,
+    sourcesKey: '',
+    stories: true,
+    evidence: { 'https://example.com/1': { consensus: consensusFor() } },
+    scores: {},
+    coverage: {},
+    storiesData: { status: 'ok', groups: [], missing: [], provider: null },
+    ...over,
+  });
+  const store = (payload: unknown) => localStorage.setItem('frirss_rankInputs', JSON.stringify(payload));
+
+  it('ranks the live pool with the persisted inputs on the first render of a cold load', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    store(storedInputs());
+    show('interesting', 'desktop', []);
+    // No provisional paint: the very first rank already has the evidence.
+    expect(ranker).toHaveBeenCalled();
+    expect(ranker.mock.calls[0][5]).toMatchObject({
+      'https://example.com/1': { consensus: { state: 'measured', value: 0.9 } },
+    });
   });
 
-  it('replays the persisted published order instead of ranking from empty state on remount', async () => {
+  it('ignores inputs older than the TTL: the live pool is ranked from what the acquisitions fetch', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    store(storedAgo(60_000, [identity(article('2', 'Garden tips', 'feed/b')), identity(article('1', 'Rust compiler'))]));
+    store(storedInputs({ savedAt: Date.now() - RANK_INPUTS_TTL_MS - 60_000 }));
     show('interesting', 'desktop', []);
-    // Freeze-frame: the epoch has not published yet, so the last published
-    // order is shown and the ranker is not consulted at all.
-    expect(ranker).not.toHaveBeenCalled();
-    expect(titles()).toEqual(['Garden tips', 'Rust compiler']);
-    // The epoch's publish re-ranks with fresh state and re-persists the order.
-    await settleEpoch();
-    expect(ranker).toHaveBeenCalledTimes(1);
-    const stored = JSON.parse(localStorage.getItem('frirss_lastRankedOrder')!);
-    expect(stored.algorithm).toBe('intelligence-next');
-    expect(stored.weightsKey).toBe(weightsKey());
-    expect([...stored.keys].sort()).toEqual([identity(article('1', 'Rust compiler')), identity(article('2', 'Garden tips', 'feed/b'))].sort());
+    expect(ranker.mock.calls[0][5]).toEqual({});
   });
 
-  it('drifted weights invalidate the persisted order: the ranker runs immediately', () => {
+  it('never reuses another server\'s inputs', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    store({ version: 2, algorithm: 'intelligence-next', weightsKey: '{"drifted":true}', savedAt: Date.now(), keys: [identity(article('2', 'Garden tips', 'feed/b'))] });
+    store(storedInputs({ serverId: 'another-server' }));
     show('interesting', 'desktop', []);
-    expect(ranker).toHaveBeenCalledTimes(1);
+    expect(ranker.mock.calls[0][5]).toEqual({});
   });
 
-  it('a persisted order from another algorithm is ignored', () => {
+  it('ignores a payload from a future clock and malformed payloads', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    store({ version: 2, algorithm: 'custom', weightsKey: weightsKey(), savedAt: Date.now(), keys: [identity(article('2', 'Garden tips', 'feed/b'))] });
+    store(storedInputs({ savedAt: Date.now() + 3_600_000 }));
     show('interesting', 'desktop', []);
-    expect(ranker).toHaveBeenCalledTimes(1);
-  });
-
-  it('a snapshot past the replay window is ignored: the live pool is ranked instead', () => {
-    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    // Yesterday's order applied to today's pool is the scrambled first paint
-    // the reader reported; past the TTL the ranker must run immediately.
-    store(storedAgo(RANKED_ORDER_REPLAY_TTL_MS + 60_000, [identity(article('2', 'Garden tips', 'feed/b'))]));
-    show('interesting', 'desktop', []);
-    expect(ranker).toHaveBeenCalledTimes(1);
-  });
-
-  it('the legacy snapshot shape is ignored', () => {
-    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    store({ algorithm: 'intelligence-next', weightsKey: weightsKey(), keys: [identity(article('2', 'Garden tips', 'feed/b'))] });
-    show('interesting', 'desktop', []);
-    expect(ranker).toHaveBeenCalledTimes(1);
-  });
-
-  it('a warm session cache publishes on the first commit of a remount', async () => {
-    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    show('interesting', 'desktop', []);
-    // First mount: the epoch fills and publishes, writing the session cache.
-    await settleEpoch();
+    expect(ranker.mock.calls[0][5]).toEqual({});
     cleanup();
     ranker.mockClear();
-    // Remount (reader pane back to the list): the persisted order is fresh,
-    // so the replay shows it, and the session cache lets the publish land in
-    // the same commit — no waiting out the 800 ms settle and the refetch.
+    localStorage.setItem('frirss_rankInputs', '{not json');
     show('interesting', 'desktop', []);
-    expect(ranker).toHaveBeenCalledTimes(1);
+    expect(ranker.mock.calls[0][5]).toEqual({});
   });
 
-  it('stale keys disappear from the replay and unknown articles join at the bottom', async () => {
+  it('a remount ranks with the persisted inputs immediately, before any refetch', () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'custom');
+    useUiStore.setState({
+      interestingRankingWeights: { ...useUiStore.getState().interestingRankingWeights, semanticInfluence: 0.4 },
+    });
+    store(storedInputs({ semantic: true, scores: { 'https://example.com/1': 0.9 } }));
+    show('interesting', 'desktop', []);
+    // The mount's own rank already has the scores — no empty-state paint.
+    expect(ranker.mock.calls[0][7]).toMatchObject({ 'https://example.com/1': 0.9 });
+    cleanup();
+    ranker.mockClear();
+    // Remount (reader pane back to the list), still without waiting a tick:
+    // the persisted inputs are read during the first render.
+    show('interesting', 'desktop', []);
+    expect(ranker.mock.calls[0][7]).toMatchObject({ 'https://example.com/1': 0.9 });
+  });
+
+  it('writes the published inputs at every publish and drops the legacy order snapshot', async () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
-    store({
-      version: 2,
-      algorithm: 'intelligence-next',
-      weightsKey: weightsKey(),
-      savedAt: Date.now(),
-      keys: [identity(article('9', 'Gone article')), identity(article('2', 'Garden tips', 'feed/b')), identity(article('1', 'Rust compiler'))],
-    });
-    useUiStore.setState({ layoutMode: 'desktop' });
-    useFeedStore.setState({
-      filter: 'interesting', loading: false, selectedFeed: null, searchQuery: '', savedArticleSignals: [], subscriptions: feeds,
-      articles: [article('1', 'Rust compiler'), article('2', 'Garden tips', 'feed/b'), article('3', 'Telescope news', 'feed/c')],
-    });
-    render(<ArticleList />);
-    expect(ranker).not.toHaveBeenCalled();
-    // '9' is gone from the pool; '3' arrived after the snapshot and trails.
-    expect(titles()).toEqual(['Garden tips', 'Rust compiler', 'Telescope news']);
+    localStorage.setItem('frirss_lastRankedOrder', JSON.stringify({ version: 2, algorithm: 'intelligence-next', weightsKey: '{}', savedAt: Date.now(), keys: [] }));
+    show('interesting', 'desktop', []);
     await settleEpoch();
-    expect(ranker).toHaveBeenCalledTimes(1);
+    const stored = JSON.parse(localStorage.getItem('frirss_rankInputs')!);
+    expect(stored).toMatchObject({ version: 3, serverId: '', semantic: false, sourcesKey: '', stories: true });
+    expect(stored.savedAt).toBeTypeOf('number');
+    expect(localStorage.getItem('frirss_lastRankedOrder')).toBeNull();
+  });
+
+  it('an epoch boundary with arrivals re-ranks once: at the publish, never before it', async () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    show('interesting', 'desktop', []);
+    await settleEpoch();
+    const baseline = ranker.mock.calls.length;
+    // Articles arrived while the reader was elsewhere: held, appended below.
+    act(() => {
+      useFeedStore.setState({
+        articles: [article('3', 'Brand new', 'feed/b'), ...useFeedStore.getState().articles],
+      });
+    });
+    expect(ranker).toHaveBeenCalledTimes(baseline);
+    act(() => { useRankEpochStore.getState().bump(); });
+    // The boundary alone must not re-rank (it used to, with the previous
+    // epoch's inputs); the epoch's publish does it once.
+    await act(async () => {});
+    expect(ranker).toHaveBeenCalledTimes(baseline + 1);
+    expect(titles()).toContain('Brand new');
+  });
+});
+
+describe('ArticleList — epoch boundaries', () => {
+  const setVisibility = (state: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  };
+
+  it('a quick tab switch returns to the same list; a long absence starts a new epoch', () => {
+    const real = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(real);
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'intelligence-next');
+    try {
+      show('interesting', 'desktop', []);
+      const epoch = () => useRankEpochStore.getState().epoch;
+      const baseline = epoch();
+      // A glance at another tab: no new epoch, so no refetch and no re-sort.
+      setVisibility('hidden');
+      now.mockReturnValue(real + 30_000);
+      setVisibility('visible');
+      expect(epoch()).toBe(baseline);
+      // A real absence: new epoch, the next publish applies fresh inputs.
+      setVisibility('hidden');
+      now.mockReturnValue(real + 30_000 + 3 * 60_000);
+      setVisibility('visible');
+      expect(epoch()).toBe(baseline + 1);
+    } finally {
+      now.mockRestore();
+    }
   });
 });

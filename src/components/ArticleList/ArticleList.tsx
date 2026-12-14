@@ -48,8 +48,7 @@ import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { applyPriorityKeywords, matchPriorityKeyword } from '../../lib/priorityKeywords';
 import { capPerFeed, INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import { partitionByBoostedFeeds } from '../../lib/feedBoost';
-import { loadRankedOrderSnapshot, saveRankedOrderSnapshot, RANKED_ORDER_MAX_KEYS, type PersistedRankedOrder } from '../../lib/rankedOrderSnapshot';
-import { coversEpoch, readSessionRankInputs, writeSessionRankInputs } from '../../lib/rankSessionCache';
+import { coversEpoch, loadRankInputs, saveRankInputs, RANK_INPUTS_FAST_PUBLISH_MS } from '../../lib/rankInputsCache';
 import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
@@ -84,7 +83,13 @@ const contextSignalArrived = (adopted: IntelligenceContextInputs, latest: Intell
   || (adopted.savedArticles === null && latest.savedArticles !== null)
   || (adopted.openedArticles === null && latest.openedArticles !== null);
 const NO_RANKED_KEYS: string[] = [];
-/** Persisted freeze-frame lives in lib/rankedOrderSnapshot (v2: replay TTL). */
+/** The published ranking inputs are persisted in lib/rankInputsCache. */
+/**
+ * How long the page must have been hidden before returning counts as a new
+ * rank epoch. A quick tab or app switch returns to the same list; only a
+ * real absence refreshes the inputs and re-sorts.
+ */
+const EPOCH_RESUME_MIN_HIDDEN_MS = 2 * 60 * 1000;
 
 /** Bounded resumable polling for pending semantic embedding batches. */
 const SEMANTIC_POLL_LIMIT = 12;
@@ -151,19 +156,17 @@ export default function ArticleList() {
   const interestingRankingWeights = useUiStore((s) => s.interestingRankingWeights);
   const priorityKeywords = useUiStore((s) => s.interestingPriorityKeywords);
   const boostedFeeds = useUiStore((s) => s.boostedFeeds);
-  // Server identity for the session cache (same value the search history
-  // below reads live); captured once per mount — a server switch replaces
-  // the article pool anyway, and a cache written under the old id is then
-  // simply never read back.
+  // Server identity for the persisted inputs (same value the search history
+  // below reads live); captured once per mount — a server switch replaces the
+  // article pool anyway, and inputs stored under the old id are then simply
+  // never read back.
   const cacheServerId = useRef(String(useAuthStore.getState().activeServerId ?? '')).current;
-  // This session's last published ranking inputs (evidence, semantic scores,
-  // coverage, story rows), if a publish already happened on this server and
-  // the cache is still within its TTL. Seeded into the state below so a
-  // remount — the reader pane replacing the list, a view switch in the
-  // reading layouts, a tab return — can publish the sorted order on its
-  // first commit instead of refetching for seconds. Null on a fresh page
-  // load, which is a new session by design.
-  const restoredRankInputs = useMemo(() => readSessionRankInputs(cacheServerId), [cacheServerId]);
+  // The last published ranking inputs (evidence, semantic scores, coverage,
+  // story rows) for this server, if the device has them and they are within
+  // the TTL. Seeded into the state below so the FIRST render of a page load,
+  // a remount or a view switch already ranks with real inputs instead of
+  // painting a base order that the epoch's publish then re-sorts.
+  const restoredRankInputs = useMemo(() => loadRankInputs(cacheServerId), [cacheServerId]);
   // One fast publish per mount: later epochs (visibility, view switches) go
   // through the normal fill so fresh data is never held back indefinitely.
   const cacheFastPublishedRef = useRef(false);
@@ -990,19 +993,6 @@ export default function ArticleList() {
   // une dépendance (voir `rankedArticleKeys`).
   const rankingPoolRef = useRef(interestingPool);
   rankingPoolRef.current = interestingPool;
-  const interestingRankingKey = useMemo(
-    () => (isInterestingView ? articles.map((article) => [
-      article.id,
-      article.url,
-      article.title,
-      article.summary,
-      article.content,
-      // An undated article's \`published\` is the time it was loaded, which a
-      // background reload renews; it must not count as a change of the list.
-      article.publishedMissing ? '' : article.published,
-    ].join('\\u001f')).join('\\u001e') : ''),
-    [articles, isInterestingView],
-  );
   // ── Rank epochs: the sort is computed exactly once per epoch ──────────
   // One epoch = one publish of the ranked list. Everything a sort needs —
   // semantic scores, external evidence, story rows — is BUFFERED while the
@@ -1034,28 +1024,34 @@ export default function ArticleList() {
   // keys below); everything after that holds until the next boundary.
   const adoptFirstContent = (adopted: string, latest: string) =>
     !fillPublishedRef.current && !adopted && !!latest;
-  const frozenRankingKey = useLatchedValue(
-    interestingRankingKey,
-    [rankEpoch, isInterestingView],
-    adoptFirstContent,
-  );
   const semanticNeeded = useMemo(
     () => needsSemanticScores(interestingAlgorithm, interestingRankingWeights),
     [interestingAlgorithm, interestingRankingWeights],
   );
-  // Identity of the weight settings: the persisted order (see `restoredRankedOrderRef`)
-  // is only restored while these are unchanged — a slider move must re-rank
-  // immediately, not replay the previous order.
+  // Identity of the weight settings: a slider move is an explicit re-rank, so
+  // the memo below keys on it.
   const rankingWeightsKey = useMemo(
     () => JSON.stringify(interestingRankingWeights),
     [interestingRankingWeights],
   );
   // Leaving or backgrounding the app ends the epoch: pending votes flush
   // (useIntelligenceFeedback) and buffered data applies, so the next open is
-  // fully sorted. Returning starts the next epoch the same way.
+  // fully sorted. Returning starts the next epoch the same way — but only
+  // after a real absence: a quick tab or app switch returns to the same list
+  // untouched. Bumping on every switch made the reader watch a refetch and a
+  // re-sort each time they glanced at another tab (the "it doesn't stand
+  // still" report), while adding nothing: the inputs cannot have moved far in
+  // two minutes.
   useEffect(() => {
+    let hiddenAt: number | null = null;
     const onVisibility = (): void => {
-      useRankEpochStore.getState().bump();
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      const away = hiddenAt === null ? Number.POSITIVE_INFINITY : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (away >= EPOCH_RESUME_MIN_HIDDEN_MS) useRankEpochStore.getState().bump();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
@@ -1163,11 +1159,13 @@ export default function ArticleList() {
   // enabled channels re-open at every epoch boundary and on settings
   // changes — the reader asked for a different sort there anyway.
   //
-  // A remount that finds this session's last published inputs (same server,
-  // same enabled channels, within the cache TTL) publishes the sorted order
-  // right here, on the first commit, instead of leaving the reader on the
-  // provisional order while the acquisitions refetch everything. It is a
-  // one-shot: later epochs fill normally, so fresh data is never held back.
+  // A mount that finds this device's last published inputs (same server,
+  // same enabled channels, within the TTL) publishes the sorted order right
+  // here, on the first commit, instead of leaving the reader on the
+  // provisional order while the acquisitions refetch everything. Only for a
+  // payload this session's own last publish produced: an older one seeds the
+  // first paint but still waits for the epoch's fill, so morning data is not
+  // frozen until the next boundary. One-shot either way.
   useEffect(() => {
     fillGateRef.current = {
       scores: !semanticNeeded,
@@ -1176,24 +1174,24 @@ export default function ArticleList() {
     };
     fillPublishedRef.current = false;
     if (!isInterestingView || cacheFastPublishedRef.current) return;
-    const cached = readSessionRankInputs(cacheServerId);
-    if (!cached || !coversEpoch(cached, {
+    if (!restoredRankInputs || Date.now() - restoredRankInputs.savedAt >= RANK_INPUTS_FAST_PUBLISH_MS) return;
+    if (!coversEpoch(restoredRankInputs, {
       semantic: semanticNeeded,
       sourcesKey: externalSignalSourcesKey,
       stories: storyGroupsEnabled,
     })) return;
     cacheFastPublishedRef.current = true;
-    evidenceRef.current = cached.evidence;
+    evidenceRef.current = restoredRankInputs.evidence;
     fillGateRef.current = { scores: true, evidence: true, stories: true };
     publishFill();
-  }, [rankEpoch, semanticNeeded, externalSignalSources.length, externalSignalSourcesKey, storyGroupsEnabled, isInterestingView, cacheServerId, publishFill]);
-  // Persist the published inputs for this session — the next remount reads
-  // them (see the cache-publish above). Runs once per publish, after the
-  // publish's state updates have committed, so the snapshot is exactly what
-  // the reader is looking at.
+  }, [rankEpoch, semanticNeeded, externalSignalSources.length, externalSignalSourcesKey, storyGroupsEnabled, isInterestingView, restoredRankInputs, publishFill]);
+  // Persist the published inputs for the next mount — the first paint then
+  // ranks the live pool for real (see rankInputsCache). Runs once per
+  // publish, after the publish's state updates have committed, so the
+  // payload is exactly what the reader is looking at.
   useEffect(() => {
     if (!fillPublishedRef.current) return;
-    writeSessionRankInputs({
+    saveRankInputs({
       serverId: cacheServerId,
       semantic: semanticNeeded,
       sourcesKey: externalSignalSourcesKey,
@@ -1417,8 +1415,11 @@ export default function ArticleList() {
     const cohortChanged = lastStoryCohortRef.current !== frozenStoriesCohortKey;
     lastStoryCohortRef.current = frozenStoriesCohortKey;
     if (cohortChanged) {
+      // Only the buffer is reset. The rows on screen stay until this epoch's
+      // publish replaces them: clearing them at the boundary (as this did
+      // before) collapsed every story group and re-flattened the list while
+      // the reader was looking at it, then regrouped seconds later.
       heldStoryGroupsRef.current = null;
-      setStoryGroups(null);
     }
     // Wait for the article pool to settle, like the evidence acquisition:
     // group the full cohort once instead of re-collapsing per page.
@@ -1599,7 +1600,7 @@ export default function ArticleList() {
   );
   const contextInputs = useLatchedValue(
     latestContextInputs,
-    [frozenRankingKey, fillGeneration, interestingAlgorithm, isInterestingView],
+    [fillGeneration, interestingAlgorithm, isInterestingView],
     contextSignalArrived,
   );
   const intelligenceContext = useMemo<IntelligenceContext>(() => {
@@ -1619,65 +1620,26 @@ export default function ArticleList() {
     (article: Article) => `${article.id}\\u001f${article.url}\\u001f${article.title}`,
     [],
   );
-  // The last published order, read once per mount. A remount (the reader pane
-  // replacing the list in the 2-pane / grid layouts) starts from empty
-  // ranking state and would first-paint an un-personalized base order that the
-  // epoch's publish then re-sorts under the reader; replaying the persisted
-  // order makes that first paint the order they were last looking at.
-  // The last published order, read once per mount. A remount (the reader pane
-  // replacing the list in the 2-pane / grid layouts) starts from empty
-  // ranking state and would first-paint an un-personalized base order that the
-  // epoch's publish then re-sorts under the reader; replaying a recent
-  // persisted order makes that first paint the order they were last looking
-  // at. The snapshot carries its publish time: past the replay TTL it no
-  // longer describes the reader's pool (a new day brought new articles, the
-  // old ones have been read), and ranking the live pool is the honest first
-  // paint.
-  const restoredRankedOrderRef = useRef<PersistedRankedOrder | null | undefined>(undefined);
-  if (restoredRankedOrderRef.current === undefined) restoredRankedOrderRef.current = loadRankedOrderSnapshot();
-  // La clé gelée (`frozenRankingKey`) est le signal d'invalidation, pas une
-  // valeur lue : le rule ne peut pas la voir quand le pool passe par une
-  // ref. Suppression voulue. Le classement ne se relance qu'aux frontières
-  // d'époque et à la publication de l'époque (`fillGeneration`) — plus
-  // jamais sous les yeux du lecteur.
+  // The clamp comment (French, historical): the frozen pool key is not read
+  // here — the rank reads the live pool through a ref. The order recomputes
+  // only when the epoch PUBLISHES (`fillGeneration`), when the reader changes
+  // the method or the weights, or when a first context signal arrives. In
+  // particular an epoch boundary alone never re-ranks: the boundary's new
+  // pool and refreshed inputs reach the list through the publish, once.
   const rankedArticleKeys = useMemo(
     () => {
       if (!isInterestingView) return NO_RANKED_KEYS;
-      // Freeze-frame until the epoch's first publish: replay the persisted
-      // published order (remounts, boundary renders) instead of ranking the
-      // pool from empty state. Only while algorithm and weights are unchanged
-      // — those changes must re-rank immediately. Stale keys are harmless:
-      // `rankedArticles` hydrates by identity and appends unknown articles.
-      const restored = restoredRankedOrderRef.current;
-      if (!fillPublishedRef.current && restored
-        && restored.algorithm === interestingAlgorithm
-        && restored.weightsKey === rankingWeightsKey) {
-        return restored.keys;
-      }
       return rankInterestingArticles(rankingPoolRef.current.pool, latchedFeedback, Date.now(), interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, semanticScores)
         .map(rankingIdentity);
     },
     // `rankingPoolRef` lit le pool du rendu courant sans en être une
     // dépendance : le classement ne se relance que si ses ENTRÉES changent
-    // (votes, scores, preuves, publication) ou à une frontière d'époque —
-    // pas quand le store remplace les objets (lu/non lu, étoile) — le
+    // (votes, scores, preuves, publication) — pas quand le store remplace les
+    // objets (lu/non lu, étoile), pas à une frontière d'époque — le
     // classement s'hydrate ensuite par clé depuis le store vivant.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [frozenRankingKey, fillGeneration, latchedFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, rankingWeightsKey, semanticScores, rankingIdentity, isInterestingView],
+    [fillGeneration, latchedFeedback, interestingAlgorithm, intelligenceContext, externalEvidence, interestingRankingWeights, rankingWeightsKey, semanticScores, rankingIdentity, isInterestingView],
   );
-  // Persist the published order for the next mount's freeze-frame. The guard
-  // keeps pre-publish renders (which replay the persisted order) from writing
-  // it back; publishes and explicit re-ranks (weights, algorithm) land here
-  // after their own publish. The snapshot carries its publish time — see the
-  // replay TTL in rankedOrderSnapshot.
-  useEffect(() => {
-    if (!isInterestingView || !fillPublishedRef.current || rankedArticleKeys.length === 0) return;
-    saveRankedOrderSnapshot({
-      algorithm: interestingAlgorithm,
-      weightsKey: rankingWeightsKey,
-      keys: rankedArticleKeys.slice(0, RANKED_ORDER_MAX_KEYS),
-    });
-  }, [rankedArticleKeys, isInterestingView, interestingAlgorithm, rankingWeightsKey]);
   const rankedArticles = useMemo(() => {
     if (!isInterestingView) return articles;
     const currentByKey = new Map(interestingPool.pool.map((article) => [rankingIdentity(article), article]));

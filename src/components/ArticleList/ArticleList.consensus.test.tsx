@@ -38,7 +38,7 @@ import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
 import { rankInterestingArticles } from '../../lib/intelligenceRanking';
 import { INTERESTING_ALGORITHM_STORAGE_KEY } from '../../hooks/useInterestingAlgorithm';
-import { resetSessionRankCache } from '../../lib/rankSessionCache';
+
 
 const article = (id: string, title: string, sourceId = 'feed/a'): Article => ({
   id, title, summary: title, content: `<p>${title}</p>`, author: '', url: `https://example.com/${id}`,
@@ -69,7 +69,6 @@ function show() {
 beforeEach(() => {
   ranker.mockClear();
   localStorage.clear();
-  resetSessionRankCache();
   localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'custom');
 });
 afterEach(cleanup);
