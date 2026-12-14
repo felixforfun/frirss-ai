@@ -70,9 +70,12 @@ la release publiée.
   de l'époque, au changement de méthode ou de poids, et à l'arrivée d'un
   premier signal de contexte ; une frontière d'époque ne réordonne plus rien
   par elle-même. Les lignes de story restent groupées jusqu'à cette
-  publication, au lieu de se dégrouper puis de se regrouper. Passé 12 h, les
-  entrées enregistrées sont ignorées et la liste reclasse le pool avec ce que
-  les acquisitions rapportent.
+  publication, au lieu de se dégrouper puis de se regrouper. Les groupes
+  d'articles fraîchement récupérés à l'ouverture (nouvelle story publiée
+  depuis la dernière visite) sont bien appliqués à la publication de
+  l'époque : les entrées enregistrées au premier rendu ne bloquent plus le
+  remplissage. Passé 12 h, les entrées enregistrées sont ignorées et la liste
+  reclasse le pool avec ce que les acquisitions rapportent.
 
 - **Le curseur « Publisher consensus » de la méthode Custom agit vraiment.**
   Les réponses de `/coverage` n'alimentaient qu'un compteur d'affichage :

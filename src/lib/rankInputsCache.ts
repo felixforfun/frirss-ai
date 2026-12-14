@@ -74,16 +74,6 @@ export interface LoadedRankInputs extends RankInputs {
   savedAt: number;
 }
 
-/**
- * Only a payload this recent may skip the epoch's fill: it is this session's
- * own last publish (a remount, a tab return), so publishing it immediately
- * cannot hide new data. An older payload seeds the first paint but still lets
- * the epoch's fill apply the refreshed inputs — the reader sees a correct
- * order from the first frame and, if anything moved, one adjustment when the
- * fill lands.
- */
-export const RANK_INPUTS_FAST_PUBLISH_MS = 10 * 60 * 1000;
-
 type ReadStorage = Pick<Storage, 'getItem'>;
 type WriteStorage = Pick<Storage, 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
 

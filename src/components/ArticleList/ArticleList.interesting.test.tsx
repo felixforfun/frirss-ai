@@ -27,7 +27,7 @@ import { rankInterestingArticles, type SavedArticleSignal } from '../../lib/inte
 import { INTERESTING_ALGORITHM_STORAGE_KEY } from '../../hooks/useInterestingAlgorithm';
 import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
-import { getArticleFeedback, type ArticleFeedback } from '../../api/intelligence';
+import { getArticleFeedback, getStoryGroups, type ArticleFeedback } from '../../api/intelligence';
 
 import { RANK_INPUTS_TTL_MS } from '../../lib/rankInputsCache';
 
@@ -438,6 +438,34 @@ describe('ArticleList — persisted ranking inputs', () => {
     // the persisted inputs are read during the first render.
     show('interesting', 'desktop', []);
     expect(ranker.mock.calls[0][7]).toMatchObject({ 'https://example.com/1': 0.9 });
+  });
+
+  it('publishes freshly fetched story rows even when recent persisted inputs seeded the first paint', async () => {
+    localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
+    // A payload this recent used to be fast-published and block the epoch's
+    // fill, dropping the new story rows for the whole epoch.
+    store(storedInputs({
+      savedAt: Date.now(),
+      storiesData: { status: 'ok', groups: [], missing: [], provider: null },
+    }));
+    vi.mocked(getStoryGroups).mockResolvedValueOnce({
+      status: 'ok',
+      missing: [],
+      provider: 'openrouter',
+      groups: [{
+        clusterId: 'story-skydive',
+        canonical: 'https://example.com/1',
+        members: ['https://example.com/1', 'https://example.com/2'],
+        origins: 2,
+        publishers: ['host:alpha.example', 'host:beta.example'],
+        wire: false,
+      }],
+    });
+    show('interesting', 'desktop', []);
+    expect(document.querySelector('.story-chip')).toBeNull();
+    await settleEpoch();
+    expect(document.querySelector('.story-chip')?.textContent).toBe('×2');
+    expect(titles()).toEqual(['Rust compiler']);
   });
 
   it('writes the published inputs at every publish and drops the legacy order snapshot', async () => {

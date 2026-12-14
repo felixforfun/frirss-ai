@@ -48,7 +48,7 @@ import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { applyPriorityKeywords, matchPriorityKeyword } from '../../lib/priorityKeywords';
 import { capPerFeed, INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import { partitionByBoostedFeeds } from '../../lib/feedBoost';
-import { coversEpoch, loadRankInputs, saveRankInputs, RANK_INPUTS_FAST_PUBLISH_MS } from '../../lib/rankInputsCache';
+import { loadRankInputs, saveRankInputs } from '../../lib/rankInputsCache';
 import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
@@ -167,9 +167,6 @@ export default function ArticleList() {
   // a remount or a view switch already ranks with real inputs instead of
   // painting a base order that the epoch's publish then re-sorts.
   const restoredRankInputs = useMemo(() => loadRankInputs(cacheServerId), [cacheServerId]);
-  // One fast publish per mount: later epochs (visibility, view switches) go
-  // through the normal fill so fresh data is never held back indefinitely.
-  const cacheFastPublishedRef = useRef(false);
   const [externalEvidence, setExternalEvidence] = useState<TimedEvidenceByUrl>(() => restoredRankInputs?.evidence ?? {});
   const [articleCoverage, setArticleCoverage] = useState<Record<string, CoverageEntry>>(() => restoredRankInputs?.coverage ?? {});
   // Story grouping (full-text server clustering): one row per story in the
@@ -1159,13 +1156,14 @@ export default function ArticleList() {
   // enabled channels re-open at every epoch boundary and on settings
   // changes — the reader asked for a different sort there anyway.
   //
-  // A mount that finds this device's last published inputs (same server,
-  // same enabled channels, within the TTL) publishes the sorted order right
-  // here, on the first commit, instead of leaving the reader on the
-  // provisional order while the acquisitions refetch everything. Only for a
-  // payload this session's own last publish produced: an older one seeds the
-  // first paint but still waits for the epoch's fill, so morning data is not
-  // frozen until the next boundary. One-shot either way.
+  // Persisted inputs seed the first paint, but they do NOT consume the
+  // epoch's publish: the acquisitions still refetch fresh evidence, scores
+  // and story rows, and one publish lands them. Fast-publishing the
+  // persisted payload here used to flip `fillPublishedRef` before the
+  // acquisitions ran, so the fresh story rows (e.g. a story published since
+  // the last visit) were buffered and dropped for the whole epoch — and the
+  // persistence effect then re-stamped the stale payload as fresh, keeping
+  // the list ungrouped across reloads.
   useEffect(() => {
     fillGateRef.current = {
       scores: !semanticNeeded,
@@ -1173,18 +1171,7 @@ export default function ArticleList() {
       stories: !storyGroupsEnabled,
     };
     fillPublishedRef.current = false;
-    if (!isInterestingView || cacheFastPublishedRef.current) return;
-    if (!restoredRankInputs || Date.now() - restoredRankInputs.savedAt >= RANK_INPUTS_FAST_PUBLISH_MS) return;
-    if (!coversEpoch(restoredRankInputs, {
-      semantic: semanticNeeded,
-      sourcesKey: externalSignalSourcesKey,
-      stories: storyGroupsEnabled,
-    })) return;
-    cacheFastPublishedRef.current = true;
-    evidenceRef.current = restoredRankInputs.evidence;
-    fillGateRef.current = { scores: true, evidence: true, stories: true };
-    publishFill();
-  }, [rankEpoch, semanticNeeded, externalSignalSources.length, externalSignalSourcesKey, storyGroupsEnabled, isInterestingView, restoredRankInputs, publishFill]);
+  }, [rankEpoch, semanticNeeded, externalSignalSources.length, externalSignalSourcesKey, storyGroupsEnabled, isInterestingView]);
   // Persist the published inputs for the next mount — the first paint then
   // ranks the live pool for real (see rankInputsCache). Runs once per
   // publish, after the publish's state updates have committed, so the
