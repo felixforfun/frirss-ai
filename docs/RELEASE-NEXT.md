@@ -56,6 +56,20 @@ la release publiée.
 
 ## Corrections et améliorations
 
+- **La vue Intéressant arrive déjà triée.** Deux causes au « ça s'affiche n'importe
+  comment puis ça se retrie » : l'ordre publié la veille était rejoué tel quel au
+  premier rendu, appliqué au pool du jour (les favoris d'hier gardés, les
+  arrivées du jour reléguées) ; et chaque remontage de la liste — retour depuis
+  la lecture, bascule de vue — repartait de zéro et devait re-télécharger
+  preuves et scores avant de publier. L'ordre enregistré porte désormais son
+  heure de publication et n'est rejoué que pendant 15 minutes (retour depuis un
+  article, bascule de vue) ; au-delà, la liste classe le pool réel. Les entrées
+  de classement publiées (preuves, scores sémantiques, couverture, groupes
+  d'articles) sont gardées en mémoire de session : un remontage publie l'ordre
+  trié dès le premier rendu, et les acquisitions continuent de rafraîchir en
+  arrière-plan pour la frontière d'époque suivante. Un démarrage à froid garde
+  son unique re-tri, le temps que les signaux arrivent.
+
 - **Le curseur « Publisher consensus » de la méthode Custom agit vraiment.**
   Les réponses de `/coverage` n'alimentaient qu'un compteur d'affichage :
   aucun créneau d'évidence `consensus` n'était construit, donc le poids

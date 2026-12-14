@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({
 import ArticleList from './ArticleList';
 import { useFeedStore } from '../../stores/feedStore';
 import { useUiStore } from '../../stores/uiStore';
+import { resetSessionRankCache } from '../../lib/rankSessionCache';
 
 // The Infrequent Sites heading used to show the unread total of the WHOLE
 // reading list (15 988 on one account) while the list itself held only
@@ -46,6 +47,7 @@ function showInfrequent(infrequentFeedIds: string[] | null) {
 
 beforeEach(() => {
   localStorage.clear();
+  resetSessionRankCache();
 });
 afterEach(() => {
   cleanup();

@@ -48,6 +48,8 @@ import { useRankEpochStore } from '../../stores/rankEpochStore';
 import { applyPriorityKeywords, matchPriorityKeyword } from '../../lib/priorityKeywords';
 import { capPerFeed, INTERESTING_POOL_FEED_CAP } from '../../lib/interestingPool';
 import { partitionByBoostedFeeds } from '../../lib/feedBoost';
+import { loadRankedOrderSnapshot, saveRankedOrderSnapshot, RANKED_ORDER_MAX_KEYS, type PersistedRankedOrder } from '../../lib/rankedOrderSnapshot';
+import { coversEpoch, readSessionRankInputs, writeSessionRankInputs } from '../../lib/rankSessionCache';
 import {
   externalSourcesForAlgorithm, legacySignalsToEvidence, needsSemanticScores, rankInterestingArticles,
   type ExternalEvidence, type ExternalEvidenceByUrl, type ExternalSignalsByUrl, type IntelligenceContext, type SemanticScoresByUrl,
@@ -82,36 +84,7 @@ const contextSignalArrived = (adopted: IntelligenceContextInputs, latest: Intell
   || (adopted.savedArticles === null && latest.savedArticles !== null)
   || (adopted.openedArticles === null && latest.openedArticles !== null);
 const NO_RANKED_KEYS: string[] = [];
-
-/**
- * The last published ranked order, persisted so a remount (the reader pane
- * replacing the list in the 2-pane / grid layouts, a fresh tab) first-paints
- * the order the reader was last looking at instead of an un-personalized base
- * order that the epoch's publish then re-sorts under them. Written at every
- * publish; restored only while the epoch has not published yet AND the
- * algorithm and weights still match — a slider move or algorithm switch must
- * re-rank immediately, as before.
- */
-interface PersistedRankedOrder {
-  algorithm: string;
-  /** JSON of the ranking weights at publish time; a changed shape invalidates the order. */
-  weightsKey: string;
-  keys: string[];
-}
-const RANKED_ORDER_STORAGE_KEY = 'frirss_lastRankedOrder';
-/** localStorage holds strings; ~600 identities keep the payload well under the quota. */
-const RANKED_ORDER_MAX_KEYS = 600;
-const loadPersistedRankedOrder = (): PersistedRankedOrder | null => {
-  try {
-    const raw = localStorage.getItem(RANKED_ORDER_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PersistedRankedOrder;
-    if (!parsed || typeof parsed.algorithm !== 'string' || typeof parsed.weightsKey !== 'string' || !Array.isArray(parsed.keys)) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-};
+/** Persisted freeze-frame lives in lib/rankedOrderSnapshot (v2: replay TTL). */
 
 /** Bounded resumable polling for pending semantic embedding batches. */
 const SEMANTIC_POLL_LIMIT = 12;
@@ -178,14 +151,30 @@ export default function ArticleList() {
   const interestingRankingWeights = useUiStore((s) => s.interestingRankingWeights);
   const priorityKeywords = useUiStore((s) => s.interestingPriorityKeywords);
   const boostedFeeds = useUiStore((s) => s.boostedFeeds);
-  const [externalEvidence, setExternalEvidence] = useState<TimedEvidenceByUrl>({});
-  const [articleCoverage, setArticleCoverage] = useState<Record<string, CoverageEntry>>({});
+  // Server identity for the session cache (same value the search history
+  // below reads live); captured once per mount — a server switch replaces
+  // the article pool anyway, and a cache written under the old id is then
+  // simply never read back.
+  const cacheServerId = useRef(String(useAuthStore.getState().activeServerId ?? '')).current;
+  // This session's last published ranking inputs (evidence, semantic scores,
+  // coverage, story rows), if a publish already happened on this server and
+  // the cache is still within its TTL. Seeded into the state below so a
+  // remount — the reader pane replacing the list, a view switch in the
+  // reading layouts, a tab return — can publish the sorted order on its
+  // first commit instead of refetching for seconds. Null on a fresh page
+  // load, which is a new session by design.
+  const restoredRankInputs = useMemo(() => readSessionRankInputs(cacheServerId), [cacheServerId]);
+  // One fast publish per mount: later epochs (visibility, view switches) go
+  // through the normal fill so fresh data is never held back indefinitely.
+  const cacheFastPublishedRef = useRef(false);
+  const [externalEvidence, setExternalEvidence] = useState<TimedEvidenceByUrl>(() => restoredRankInputs?.evidence ?? {});
+  const [articleCoverage, setArticleCoverage] = useState<Record<string, CoverageEntry>>(() => restoredRankInputs?.coverage ?? {});
   // Story grouping (full-text server clustering): one row per story in the
   // Interesting view. `expandedStories` is keyed by content-hashed cluster
   // ids, which are stable across refetches with the same members.
-  const [storyGroups, setStoryGroups] = useState<StoryGroupsResponse | null>(null);
+  const [storyGroups, setStoryGroups] = useState<StoryGroupsResponse | null>(() => restoredRankInputs?.storiesData ?? null);
   const [expandedStories, setExpandedStories] = useState<Set<string>>(() => new Set());
-  const [semanticScores, setSemanticScores] = useState<SemanticScoresByUrl>({});
+  const [semanticScores, setSemanticScores] = useState<SemanticScoresByUrl>(() => restoredRankInputs?.scores ?? {});
 
   const {
     articles,
@@ -1088,15 +1077,8 @@ export default function ArticleList() {
   // Gate reset: disabled channels count as settled (they can never fill);
   // enabled channels re-open at every epoch boundary and on settings
   // changes — the reader asked for a different sort there anyway. Defined
-  // before the acquisition effects so it runs first on each commit.
-  useEffect(() => {
-    fillGateRef.current = {
-      scores: !semanticNeeded,
-      evidence: externalSignalSources.length === 0,
-      stories: !storyGroupsEnabled,
-    };
-    fillPublishedRef.current = false;
-  }, [rankEpoch, semanticNeeded, externalSignalSources.length, storyGroupsEnabled]);
+  // before the acquisition effects so it runs first on each commit; placed
+  // after `publishFill` below because a warm session cache publishes here.
   // Cohort identity is URL-based: a background content refresh must not
   // trigger provider requests, only a genuinely different candidate set.
   const interestingCohortKey = useMemo(
@@ -1141,7 +1123,7 @@ export default function ArticleList() {
   // Mirrors for the async request loop: always the latest values, readable
   // without re-subscribing the effect to every render.
   const latestArticlesRef = useRef(articles);
-  const evidenceRef = useRef<TimedEvidenceByUrl>({});
+  const evidenceRef = useRef<TimedEvidenceByUrl>(restoredRankInputs?.evidence ?? {});
   // Evidence never touches state directly: it accumulates in the ref and
   // reaches the ranker only through the epoch's single publish.
   const applyEvidence = useRef((updater: (prev: TimedEvidenceByUrl) => TimedEvidenceByUrl) => {
@@ -1177,6 +1159,55 @@ export default function ArticleList() {
     const gates = fillGateRef.current;
     if (gates.scores && gates.evidence && gates.stories) publishFill();
   }, [publishFill]);
+  // Gate reset: disabled channels count as settled (they can never fill);
+  // enabled channels re-open at every epoch boundary and on settings
+  // changes — the reader asked for a different sort there anyway.
+  //
+  // A remount that finds this session's last published inputs (same server,
+  // same enabled channels, within the cache TTL) publishes the sorted order
+  // right here, on the first commit, instead of leaving the reader on the
+  // provisional order while the acquisitions refetch everything. It is a
+  // one-shot: later epochs fill normally, so fresh data is never held back.
+  useEffect(() => {
+    fillGateRef.current = {
+      scores: !semanticNeeded,
+      evidence: externalSignalSources.length === 0,
+      stories: !storyGroupsEnabled,
+    };
+    fillPublishedRef.current = false;
+    if (!isInterestingView || cacheFastPublishedRef.current) return;
+    const cached = readSessionRankInputs(cacheServerId);
+    if (!cached || !coversEpoch(cached, {
+      semantic: semanticNeeded,
+      sourcesKey: externalSignalSourcesKey,
+      stories: storyGroupsEnabled,
+    })) return;
+    cacheFastPublishedRef.current = true;
+    evidenceRef.current = cached.evidence;
+    fillGateRef.current = { scores: true, evidence: true, stories: true };
+    publishFill();
+  }, [rankEpoch, semanticNeeded, externalSignalSources.length, externalSignalSourcesKey, storyGroupsEnabled, isInterestingView, cacheServerId, publishFill]);
+  // Persist the published inputs for this session — the next remount reads
+  // them (see the cache-publish above). Runs once per publish, after the
+  // publish's state updates have committed, so the snapshot is exactly what
+  // the reader is looking at.
+  useEffect(() => {
+    if (!fillPublishedRef.current) return;
+    writeSessionRankInputs({
+      serverId: cacheServerId,
+      semantic: semanticNeeded,
+      sourcesKey: externalSignalSourcesKey,
+      stories: storyGroupsEnabled,
+      evidence: externalEvidence,
+      scores: semanticScores,
+      coverage: articleCoverage,
+      storiesData: storyGroups,
+    });
+  // One write per publish; the other values are read from the commit the
+  // publish produced, not subscribed to (a mid-epoch change cannot happen —
+  // these states only move at a publish).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fillGeneration]);
   useEffect(() => {
     const timer = window.setTimeout(publishFill, RANK_FILL_PUBLISH_CAP_MS);
     return () => window.clearTimeout(timer);
@@ -1593,8 +1624,17 @@ export default function ArticleList() {
   // ranking state and would first-paint an un-personalized base order that the
   // epoch's publish then re-sorts under the reader; replaying the persisted
   // order makes that first paint the order they were last looking at.
+  // The last published order, read once per mount. A remount (the reader pane
+  // replacing the list in the 2-pane / grid layouts) starts from empty
+  // ranking state and would first-paint an un-personalized base order that the
+  // epoch's publish then re-sorts under the reader; replaying a recent
+  // persisted order makes that first paint the order they were last looking
+  // at. The snapshot carries its publish time: past the replay TTL it no
+  // longer describes the reader's pool (a new day brought new articles, the
+  // old ones have been read), and ranking the live pool is the honest first
+  // paint.
   const restoredRankedOrderRef = useRef<PersistedRankedOrder | null | undefined>(undefined);
-  if (restoredRankedOrderRef.current === undefined) restoredRankedOrderRef.current = loadPersistedRankedOrder();
+  if (restoredRankedOrderRef.current === undefined) restoredRankedOrderRef.current = loadRankedOrderSnapshot();
   // La clé gelée (`frozenRankingKey`) est le signal d'invalidation, pas une
   // valeur lue : le rule ne peut pas la voir quand le pool passe par une
   // ref. Suppression voulue. Le classement ne se relance qu'aux frontières
@@ -1628,19 +1668,15 @@ export default function ArticleList() {
   // Persist the published order for the next mount's freeze-frame. The guard
   // keeps pre-publish renders (which replay the persisted order) from writing
   // it back; publishes and explicit re-ranks (weights, algorithm) land here
-  // after their own publish.
+  // after their own publish. The snapshot carries its publish time — see the
+  // replay TTL in rankedOrderSnapshot.
   useEffect(() => {
     if (!isInterestingView || !fillPublishedRef.current || rankedArticleKeys.length === 0) return;
-    const snapshot: PersistedRankedOrder = {
+    saveRankedOrderSnapshot({
       algorithm: interestingAlgorithm,
       weightsKey: rankingWeightsKey,
       keys: rankedArticleKeys.slice(0, RANKED_ORDER_MAX_KEYS),
-    };
-    try {
-      localStorage.setItem(RANKED_ORDER_STORAGE_KEY, JSON.stringify(snapshot));
-    } catch {
-      // Quota or privacy mode: the freeze-frame is simply unavailable next mount.
-    }
+    });
   }, [rankedArticleKeys, isInterestingView, interestingAlgorithm, rankingWeightsKey]);
   const rankedArticles = useMemo(() => {
     if (!isInterestingView) return articles;
