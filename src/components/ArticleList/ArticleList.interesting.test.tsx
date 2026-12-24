@@ -257,7 +257,7 @@ describe('ArticleList — priority keywords', () => {
 describe('ArticleList — per-feed cap on the Interesting ranking pool', () => {
   const titles = () => [...document.querySelectorAll('.article-card__title, .article-title')].map((node) => node.textContent);
 
-  it('ranks the capped pool and appends the surplus without dropping anything', () => {
+  it('ranks the capped pool and folds the surplus behind a toggle', () => {
     localStorage.setItem(INTERESTING_ALGORITHM_STORAGE_KEY, 'current');
     const flood = Array.from({ length: INTERESTING_POOL_FEED_CAP + 5 }, (_, i) => article(`f${i}`, `Flood ${i}`, 'feed/a'));
     const beta = article('b1', 'Beta match', 'feed/b');
@@ -281,16 +281,26 @@ describe('ArticleList — per-feed cap on the Interesting ranking pool', () => {
       [...Array.from({ length: INTERESTING_POOL_FEED_CAP }, (_, i) => `f${i}`), 'b1'],
     );
     const all = titles();
-    // Nothing disappears: ranked pool first, surplus after, in load order.
-    expect(all).toHaveLength(INTERESTING_POOL_FEED_CAP + 6);
+    // By default the Interesting view shows only the ranked pool: the surplus
+    // no longer lands as a raw wall after older ranked articles.
+    expect(all).toHaveLength(INTERESTING_POOL_FEED_CAP + 1);
     // Reversed pool head: beta first, then Flood 9…Flood 0.
     expect(all[0]).toBe('Beta match');
     expect(all[1]).toBe('Flood 9');
     expect(all[INTERESTING_POOL_FEED_CAP]).toBe('Flood 0');
-    // The five capped-out articles trail the ranked pool.
-    expect(all.slice(INTERESTING_POOL_FEED_CAP + 1)).toEqual(
+    expect(all).not.toContain('Flood 10');
+    // The toggle reveals the five capped-out articles in load order after the
+    // ranked pool — the same order as before, on demand.
+    fireEvent.click(screen.getByRole('button', { name: 'articleList.showSurplus' }));
+    const expanded = titles();
+    expect(expanded).toHaveLength(INTERESTING_POOL_FEED_CAP + 6);
+    expect(expanded.slice(0, INTERESTING_POOL_FEED_CAP + 1)).toEqual(all);
+    expect(expanded.slice(INTERESTING_POOL_FEED_CAP + 1)).toEqual(
       Array.from({ length: 5 }, (_, i) => `Flood ${INTERESTING_POOL_FEED_CAP + i}`),
     );
+    // And folds back.
+    fireEvent.click(screen.getByRole('button', { name: 'articleList.hideSurplus' }));
+    expect(titles()).toHaveLength(INTERESTING_POOL_FEED_CAP + 1);
   });
 
   it('does not cap other views', () => {

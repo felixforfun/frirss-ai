@@ -124,7 +124,9 @@
     "rankingAlgorithmHint": "Choose the Interesting ranking algorithm",
     "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}",
     "storyToggle": "Same story: {{count}} sources, toggle the list",
-    "storyCoverage": "More on this story"
+    "storyCoverage": "More on this story",
+    "showSurplus": "More unread not ranked ({{count}})",
+    "hideSurplus": "Hide unread not ranked"
   },
   "articleRow": {
     "markRead": "Mark as read",

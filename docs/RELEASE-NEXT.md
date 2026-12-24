@@ -39,9 +39,11 @@ la release publiée.
   qui vous intéresse ». Deux correctifs : la vue suit la chaîne de continuation
   jusqu'à 300 non lus (par lots de 50, peints au fil de l'eau, le classement se
   recalcule à chaque lot) ; et le pool classé plafonne à 10 articles les plus
-  récents par flux — le surplus d'un flux bavard reste affiché, après le pool
-  classé, dans l'ordre de chargement. Le plafond décide de ce qui est classé,
-  pas de ce qui est montré : rien ne disparaît de la vue.
+  récents par flux — le surplus d'un flux bavard reste hors du classement,
+  replié derrière un bouton « Plus de non-lus hors classement » en bas de la
+  liste Intéressant (déplié, il reprend l'ordre de chargement). Les autres vues
+  (Tous les flux, Non lus, le flux) gardent tous les articles : le plafond
+  décide de ce qui est classé, pas de ce qui reste accessible.
 
 - **« Booster ce flux » dans le menu contextuel de la barre latérale.** Les
   articles non lus du flux passent en tête de la liste Intéressant, sous les
@@ -49,12 +51,23 @@ la release publiée.
   petit repère ▲ marque le flux boosté dans la barre latérale ; la bascule ne
   relance pas le classement, elle réordonne. Le plafond de 10 articles par
   flux reste en vigueur : un flux boosté épingle ses plus récents articles non
-  lus, le surplus reste dans la queue normale — le boost reste un pur
-  réordonnage. La liste des flux boostés se gère dans Réglages → Pondération
-  du classement, sous les mots-clés personnels (suppression seule : booster
-  vit au menu contextuel, où le flux est sous la main).
+  lus, le surplus reste hors du classement (replié en bas de la liste
+  Intéressant) — le boost reste un pur réordonnage. La liste des flux boostés
+  se gère dans Réglages → Pondération du classement, sous les mots-clés
+  personnels (suppression seule : booster vit au menu contextuel, où le flux
+  est sous la main).
 
 ## Corrections et améliorations
+
+- **Le bas de la vue Intéressant n'empile plus le surplus d'un flux bavard.**
+  Le plafond de 10 articles par flux ne réglait que le pool classé : les
+  articles au-delà étaient ajoutés tels quels après lui, dans l'ordre de
+  chargement. Comme WELT et FAZ publient le plus, ils remplissaient cette
+  queue ; et comme elle est plus récente que les derniers articles classés,
+  un second bandeau « Aujourd'hui » réapparaissait sous un jour plus ancien.
+  Le surplus est désormais replié par défaut derrière un bouton en bas de la
+  liste Intéressant (déplié, il reprend sa place et l'ordre de chargement) ;
+  les autres vues n'ont pas changé et montrent toujours tous les articles.
 
 - **La vue Intéressant ne bouge plus sous les yeux.** Trois causes au « ça se
   retrie tout seul » : l'ordre publié était rejoué tel quel au premier rendu,

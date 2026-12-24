@@ -124,7 +124,9 @@
     "rankingAlgorithmHint": "Escolher o algoritmo de ordenação de «Interessante»",
     "pinnedByKeyword": "Fixado: corresponde à sua palavra-chave {{keyword}}",
     "storyToggle": "Mesma história: {{count}} fontes, mostrar a lista",
-    "storyCoverage": "Mais sobre esta história"
+    "storyCoverage": "Mais sobre esta história",
+    "showSurplus": "Mais não lidos fora da classificação ({{count}})",
+    "hideSurplus": "Ocultar não lidos fora da classificação"
   },
   "articleRow": {
     "markRead": "Marcar como lido",

@@ -124,7 +124,9 @@
     "rankingAlgorithmHint": "Choisir l'algorithme de classement « Intéressant »",
     "pinnedByKeyword": "Pinned: matches your priority keyword {{keyword}}",
     "storyToggle": "Même sujet : {{count}} sources, déplier la liste",
-    "storyCoverage": "Autres couvertures du sujet"
+    "storyCoverage": "Autres couvertures du sujet",
+    "showSurplus": "Plus de non-lus hors classement ({{count}})",
+    "hideSurplus": "Masquer les non-lus hors classement"
   },
   "articleRow": {
     "markRead": "Marquer lu",
