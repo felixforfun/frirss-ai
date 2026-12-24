@@ -128,7 +128,9 @@
     "rankingAlgorithmHint": "Wybierz algorytm sortowania widoku „Interesujące”",
     "pinnedByKeyword": "Przypięto: pasuje do Twojego słowa kluczowego {{keyword}}",
     "storyToggle": "Ta sama wiadomość: {{count}} źródeł, rozwiń listę",
-    "storyCoverage": "Więcej o tym wydarzeniu"
+    "storyCoverage": "Więcej o tym wydarzeniu",
+    "showSurplus": "Więcej nieprzeczytanych poza rankingiem ({{count}})",
+    "hideSurplus": "Ukryj nieprzeczytane poza rankingiem"
   },
   "articleRow": {
     "markRead": "Oznacz jako przeczytane",

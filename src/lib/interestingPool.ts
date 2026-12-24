@@ -10,9 +10,10 @@
  *   the last hour of publishing.
  * - `INTERESTING_POOL_FEED_CAP`: a chatty feed (aggregator, popular-bookmarks
  *   firehose) can fill the loaded window on its own. The cap keeps only the
- *   newest articles per feed for ranking; the surplus stays visible, after
- *   the ranked pool, in load order (newest first) — the cap decides what is
- *   ranked, not what is shown.
+ *   newest articles per feed for ranking; the surplus is never ranked and is
+ *   folded behind a bottom toggle in the Interesting view (in load order,
+ *   newest first) instead of forming a second wall of the same feed. Other
+ *   views keep every article.
  */
 
 /** Unread articles pulled before the Interesting view stops preloading. */
@@ -23,7 +24,7 @@ export const INTERESTING_POOL_FEED_CAP = 10;
 export interface FeedCapped<T> {
   /** Newest articles per feed, up to the cap — what gets ranked. */
   pool: T[];
-  /** Overflow per feed, kept visible after the ranked pool. */
+  /** Overflow per feed, outside the ranking — folded in the Interesting view. */
   rest: T[];
 }
 

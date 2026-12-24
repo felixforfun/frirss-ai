@@ -124,7 +124,9 @@
     "rankingAlgorithmHint": "Scegli l'algoritmo di ordinamento di «Interessanti»",
     "pinnedByKeyword": "In cima: corrisponde alla tua parola chiave {{keyword}}",
     "storyToggle": "Stessa notizia: {{count}} fonti, mostra l'elenco",
-    "storyCoverage": "Altre notizie su questo evento"
+    "storyCoverage": "Altre notizie su questo evento",
+    "showSurplus": "Altri non letti fuori classifica ({{count}})",
+    "hideSurplus": "Nascondi i non letti fuori classifica"
   },
   "articleRow": {
     "markRead": "Segna come letto",

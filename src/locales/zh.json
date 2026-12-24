@@ -124,7 +124,9 @@
     "rankingAlgorithmHint": "选择“感兴趣”的排序算法",
     "pinnedByKeyword": "已置顶：匹配您的优先关键词 {{keyword}}",
     "storyToggle": "同一新闻：{{count}} 个来源，展开列表",
-    "storyCoverage": "更多相关报道"
+    "storyCoverage": "更多相关报道",
+    "showSurplus": "更多未读（未参与排序，{{count}}）",
+    "hideSurplus": "隐藏未参与排序的未读"
   },
   "articleRow": {
     "markRead": "标为已读",

@@ -83,6 +83,7 @@ const contextSignalArrived = (adopted: IntelligenceContextInputs, latest: Intell
   || (adopted.savedArticles === null && latest.savedArticles !== null)
   || (adopted.openedArticles === null && latest.openedArticles !== null);
 const NO_RANKED_KEYS: string[] = [];
+const NO_ARTICLES: Article[] = [];
 /** The published ranking inputs are persisted in lib/rankInputsCache. */
 /**
  * How long the page must have been hidden before returning counts as a new
@@ -174,6 +175,13 @@ export default function ArticleList() {
   // ids, which are stable across refetches with the same members.
   const [storyGroups, setStoryGroups] = useState<StoryGroupsResponse | null>(() => restoredRankInputs?.storiesData ?? null);
   const [expandedStories, setExpandedStories] = useState<Set<string>>(() => new Set());
+  // The overflow beyond the per-feed cap is not ranked. It stays out of the
+  // Interesting list unless the reader asks for it with the bottom toggle:
+  // always appending it made the tail look like the ranking had collapsed
+  // back into a wall of the most prolific feeds (WELT, FAZ) after older
+  // ranked articles, with a second "TODAY" band. Other views keep every
+  // article; this only changes the default of the Interesting view.
+  const [showSurplus, setShowSurplus] = useState(false);
   const [semanticScores, setSemanticScores] = useState<SemanticScoresByUrl>(() => restoredRankInputs?.scores ?? {});
 
   const {
@@ -974,12 +982,10 @@ export default function ArticleList() {
   // store objects so read/star state stays current without rerunning the model.
   // Only the Interesting view is ranked; other views skip the work entirely.
   const isInterestingView = filter === 'interesting';
-  // Plafond par flux pour le pool classé (voir `interestingPool.ts`) : un
-  // flux bavard (agrégateur, bookmarks populaires) peut remplir la fenêtre
-  // chargée à lui seul, et le haut de la liste devient « ce que CE flux a
-  // publié », pas « ce qui vous intéresse ». Le plafond retient les plus
-  // récents par flux pour le classement ; le surplus reste affiché après le
-  // pool classé (voir `rankedArticles`).
+  // Flux bavard : le plafond par flux (voir `interestingPool.ts`) réserve le
+  // classement aux 10 articles les plus récents de chaque flux ; le surplus
+  // reste hors du classement et replié sous un bouton en bas de liste (voir
+  // `showSurplus`).
   const interestingPool = useMemo(
     () => (isInterestingView
       ? capPerFeed(articles, INTERESTING_POOL_FEED_CAP)
@@ -1636,10 +1642,14 @@ export default function ArticleList() {
     // the view; they take their ranked place at the next epoch boundary.
     const rankedKeySet = new Set(rankedArticleKeys);
     const latecomers = interestingPool.pool.filter((article) => !rankedKeySet.has(rankingIdentity(article)));
-    // Le surplus plafonné reste visible : après le pool classé, dans
-    // l'ordre de chargement (plus récents d'abord). Rien ne disparaît de la
-    // vue — le plafond décide de ce qui est classé, pas de ce qui est montré.
-    const combined = interestingPool.rest.length ? [...ranked, ...latecomers, ...interestingPool.rest] : [...ranked, ...latecomers];
+    // Le surplus plafonné n'entre dans la liste que sur demande (bouton en
+    // bas de liste) : sinon un flux bavard remplit toute la queue par-dessus
+    // le classement, et la bande « Aujourd'hui » réapparaît sous un jour plus
+    // ancien. Déplié, il reprend sa place d'avant : après le pool classé,
+    // dans l'ordre de chargement (plus récents d'abord). Rien n'est supprimé
+    // de l'application — les autres vues montrent tous les articles.
+    const surplus = showSurplus ? interestingPool.rest : NO_ARTICLES;
+    const combined = surplus.length ? [...ranked, ...latecomers, ...surplus] : [...ranked, ...latecomers];
     // Priority keywords reorder after every method, evidence included — and
     // after the expensive ranking: editing the keyword list reorders here
     // without re-consulting the ranker. They are the reader's own curation,
@@ -1667,7 +1677,7 @@ export default function ArticleList() {
     // would be collapsed into an indistinguishable card — grouping applies
     // to the list modes only.
     return collapseIntoStories(ordered, !gridLayout && storyGroupsEnabled ? storyGroups : null);
-  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds, storyGroups, storyGroupsEnabled, gridLayout]);
+  }, [articles, interestingPool, rankedArticleKeys, rankingIdentity, isInterestingView, priorityKeywords, boostedFeeds, storyGroups, storyGroupsEnabled, gridLayout, showSurplus]);
   // Keyword → article id, for the badge on pinned rows. Every matched article
   // sits in the pinned group by construction, so the map only needs the ranked order.
   const pinnedKeywordById = useMemo(() => {
@@ -2323,6 +2333,21 @@ export default function ArticleList() {
               )}
             </div>
           ))
+        )}
+        {isInterestingView && interestingPool.rest.length > 0 && (
+          <div className="p-3 text-center">
+            <button
+              type="button"
+              onClick={() => setShowSurplus((shown) => !shown)}
+              aria-expanded={showSurplus}
+              className="text-xs font-medium hover:underline cursor-pointer"
+              style={{ color: 'var(--list-summary)' }}
+            >
+              {showSurplus
+                ? t('articleList.hideSurplus')
+                : t('articleList.showSurplus', { count: interestingPool.rest.length })}
+            </button>
+          </div>
         )}
         {loadingMore && (
           <div className="p-3 text-center text-xs" style={{ color: 'var(--list-summary)' }}>

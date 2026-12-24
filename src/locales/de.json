@@ -124,7 +124,9 @@
     "rankingAlgorithmHint": "Sortieralgorithmus für „Interessant“ wählen",
     "pinnedByKeyword": "Angeheftet: enthält Ihr Schlüsselwort {{keyword}}",
     "storyToggle": "Gleiche Story: {{count}} Quellen, Liste ein-/ausklappen",
-    "storyCoverage": "Mehr zu dieser Story"
+    "storyCoverage": "Mehr zu dieser Story",
+    "showSurplus": "Weitere ungelesene Artikel außerhalb des Rankings ({{count}})",
+    "hideSurplus": "Ungelesene außerhalb des Rankings ausblenden"
   },
   "articleRow": {
     "markRead": "Als gelesen markieren",

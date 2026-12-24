@@ -12,10 +12,10 @@
  *   a feed, and a keyword-matched article from a boosted feed stays in the
  *   keyword group;
  * - the per-feed cap of `interestingPool` stays in force, so a boosted feed
- *   pins its newest capped unread articles and its surplus stays in the
- *   normal tail. Boost decides what is shown first, the cap decides what is
- *   ranked — that keeps this a pure reorder and keeps one boosted feed from
- *   flooding the head.
+ *   pins its newest capped unread articles and its surplus stays outside the
+ *   ranking (folded behind the Interesting view's bottom toggle). Boost
+ *   decides what is shown first, the cap decides what is ranked — that keeps
+ *   this a pure reorder and keeps one boosted feed from flooding the head.
  */
 
 /** Generous sanity cap; boosts are few by nature (a handful of feeds). */
